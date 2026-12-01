@@ -1,62 +1,114 @@
-# Secrets and environments (never enter the build context; the example does)
-.env
-.env.*
-!.env.example
+###############################################################################
+# MASTER .DOCKERIGNORE — HERMETIC CONTAINER BUILD CONTEXT
+###############################################################################
 
-# Local CodeGraph index
-.codegraph/
-
-# Git metadata
-.git/
+# Version Control & CI/CD
+.git
+**/.git
 .gitignore
+.github
 
-# Documentation and tests (not needed at build or runtime)
+# Secrets, Environment & Credentials (CRITICAL, any depth)
+**/.env
+**/.envrc
+**/.env.*
+**/*.env
+!**/.env.example
+!**/*.env.example
+**/*.pem
+**/*.key
+**/*.pub
+**/id_rsa*
+**/id_ed25519*
+**/id_ecdsa*
+**/id_dsa*
+**/*.crt
+**/*.cer
+**/*.p12
+**/*.pfx
+**/cosign.key
+**/*.attestation
+**/sbom.*.json
+**/*.sops.*
+**/age/keys.txt
+**/*.vault
+**/vault.yml
+**/vault.yaml
+**/secrets.yml
+**/*.tfstate*
+**/*.tfvars
+**/*.tfvars.json
+**/.terraform
+inventory/hosts.ini
+
+# Local Development Tooling & Binaries
+**/tools/bin
+tools/
+.tools/
+
+# Python Virtual Environments & Caches
+**/.venv
+**/.uv
+**/__pycache__
+**/*.py[cod]
+**/*.pyd
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.hypothesis
+**/.tox
+**/.nox
+**/.coverage
+**/.coverage.*
+**/htmlcov
+**/.ipynb_checkpoints
+**/*.egg-info
+**/dist
+**/build
+
+# Node Dependencies
+**/node_modules
+**/.pnpm
+**/.pnpm-store
+
+# Documentation & Tests (Keep build context lightweight)
+docs
+tests
 *.md
-tests/
-.github/
+LICENSE
+README.md
 
-# Temporary files and build artifacts (root only)
-*.tmp
-/dist/
-/bin/
-
-# Logs (root only: /logs/ does not touch internal/logs/)
-*.log
-/logs/
-
-# Local backups (root only)
-/backups/
-*.bak
-*.backup
-
-# Generated binary (the builder compiles it inside the context)
-caddy-waf-ui
-
-# Signing and supply chain material
-cosign.key
-*.attestation
-sbom.*.json
-
-# Compose and Docker metadata
+# Build & Compose Definitions
 Dockerfile*
 docker-compose*.yml
+Caddyfile*
+scripts/
 
-# Editors / IDEs / internal tooling
+# IDEs & OS Metadata
 .idea/
 .vscode/
+**/.DS_Store
+**/Thumbs.db
+**/*~
+**/*.swp
+
+# Logs & Temporary Files
+**/*.log
+/logs/
+**/tmp
+**/temp
+**/*.bak
+**/*.tmp
+/backups/
+/dist/
+/bin/
+caddy-waf-ui
+
+# AI Tooling & Task Tracking Metadata
+odd/
+.codegraph/
+.engram/
 .atl/
-openspec/
-
-# Python tooling (build context size): venv, uv lockfile, pyproject (not needed for the Go build)
-.venv/
-uv.lock
-pyproject.toml
-
-# Local tool binaries (actionlint, hadolint, golangci-lint, govulncheck - ~113MB)
-tools/
-
-# EnvSitter local state
 .envsitter/
-
-# macOS
-.DS_Store
+openspec/
+audit/
