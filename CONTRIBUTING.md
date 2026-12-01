@@ -6,7 +6,7 @@ Thank you for your interest in contributing. This project follows the Developmi 
 
 Requirements:
 
-- Go 1.26.x - `go.mod` pins `go 1.26.4` with `toolchain go1.26.6` (newer Go auto-downloads the pinned toolchain)
+- Go 1.27.x - `go.mod` pins `go 1.27.4` (newer Go auto-downloads the pinned toolchain)
 - Docker (and Docker Compose v2) - for the full stack and image builds
 - [uv](https://docs.astral.sh/uv/) - for Python tooling (yamllint, zizmor)
 
@@ -38,7 +38,7 @@ This project uses [Conventional Commits](https://www.conventionalcommits.org/):
 feat(ui): add per-site rate limit toggle
 fix(auth): resolve token refresh race condition
 docs: update README with deployment instructions
-chore(config): bump Go toolchain to 1.26.6
+chore(config): bump Go toolchain to 1.27.4
 refactor(api): extract WAF mode service
 perf(handlers): reduce allocations in audit log view
 test(integration): cover rollback snapshot ordering
@@ -98,9 +98,9 @@ make build         # compile all packages
 Before pushing your branch or opening a PR, run the complete gate:
 
 ```bash
-make release-ready   # fmt, vet, lint, vuln, test-race, compose-config, build, docker-build
+make release-ready   # doctor, lint, test (fmt, vet, vuln, race, fuzz, coverage gate, integration, build), and test-security
 ```
 
-`make release-ready` chains every quality target in order - `fmt`, `vet`, `lint`, `vuln`, `test-race`, `compose-config`, `build`, `docker-build`. Any failure aborts the gate: **if it fails, do not push**. Fix the findings and re-run until the gate passes.
+`make release-ready` chains `doctor`, `check` (`lint` + `test`), and `test-security`. Any failure aborts the gate: **if it fails, do not push**. Fix the findings and re-run until the gate passes.
 
 Requires `make tools` to install the pinned linters.
