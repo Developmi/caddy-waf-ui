@@ -22,7 +22,8 @@ set -eu
 SRC=/etc/caddy/Caddyfile
 [ -f "$SRC" ] || SRC=/etc/caddy/Caddyfile.example
 
-for f in $(grep -oE 'import /etc/caddy/ui-managed/[^ ]+\.conf' "$SRC" | sed 's#import /etc/caddy/ui-managed/##' | sort -u); do
+grep -oE 'import /etc/caddy/ui-managed/[^ ]+\.conf' "$SRC" | sed 's#import /etc/caddy/ui-managed/##' | sort -u | while IFS= read -r f; do
+  [ -n "$f" ] || continue
   if [ -f "/ui-managed/$f" ]; then
     echo "init: exists, skipping /ui-managed/$f"
   else

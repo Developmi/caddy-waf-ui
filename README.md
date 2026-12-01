@@ -2,17 +2,17 @@
 
 <img src="assets/caddy-waf-ui.webp" alt="Caddy WAF UI logo" width="120"/>
 
-# caddy-waf-ui
+# caddy-waf-ui | Developmi
 
-> Sidecar management UI for [caddy-waf](https://github.com/Developmi/caddy-waf).  
-> Per-site WAF mode, CRS exclusions, IP rules, and rollback - without touching your base Caddyfile.
+> _Sidecar management UI for [caddy-waf](https://github.com/Developmi/caddy-waf): per-site WAF mode, CRS exclusions, IP rules, and rollback without modifying your base Caddyfile._
 
-[![Stack](https://img.shields.io/badge/Go_1.27.4-stdlib--only-00ADD8?style=for-the-badge&logo=go)](https://go.dev)
-[![CI](https://img.shields.io/badge/CI-Passing-brightgreen?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/developmi/caddy-waf-ui/actions)
-[![Supply Chain](https://img.shields.io/badge/Supply_Chain-Cosign_|_SLSA_|_Trivy-4A90D9?style=for-the-badge)](https://github.com/developmi/caddy-waf-ui/actions)
-[![Status](https://img.shields.io/badge/Status-v1.4.4-blue?style=for-the-badge)](https://github.com/developmi/caddy-waf-ui/pkgs/container/caddy-waf-ui)
-[![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](./LICENSE)
-![Maintainer](https://img.shields.io/badge/Maintainer-Miguel_Lozano_|_Cloud_&_Infrastructure_Engineer-black?style=for-the-badge)
+[![Version](https://img.shields.io/github/v/tag/Developmi/caddy-waf-ui?sort=semver&style=for-the-badge&label=Version)](https://github.com/Developmi/caddy-waf-ui/tags)
+[![Go](https://img.shields.io/badge/Go-1.27.4--stdlib--only-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
+[![License](https://img.shields.io/github/license/Developmi/caddy-waf-ui?style=for-the-badge)](./LICENSE)
+[![Status](https://img.shields.io/badge/Status-Production_Active-brightgreen?style=for-the-badge)](./CHANGELOG.md)
+[![CI](https://img.shields.io/github/actions/workflow/status/Developmi/caddy-waf-ui/test.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/Developmi/caddy-waf-ui/actions)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](./Dockerfile)
+[![Supply Chain](https://img.shields.io/badge/Supply_Chain-Cosign_|_SLSA_|_Trivy-4A90D9?style=for-the-badge)](https://github.com/Developmi/caddy-waf-ui/actions/workflows/build.yml)
 
 </div>
 
@@ -68,7 +68,7 @@ Internet → Caddy (base Caddyfile, Ansible-owned, :ro)
 ## Prerequisites
 
 - Docker 24.x+ and Docker Compose v2.x+
-- the `caddy-waf` stack v3.7.1+ (image `ghcr.io/developmi/caddy-waf`) running with `caddy_admin_enabled: true` - note: the WAF stack and this UI have independent version lines
+- the `caddy-waf` stack v3.7.2+ (image `ghcr.io/developmi/caddy-waf`) running with `caddy_admin_enabled: true` - note: the WAF stack and this UI have independent version lines
 - Caddy Admin API reachable at `caddy:2019` (Docker internal network only)
 - Tailscale or equivalent for UI access (UI binds to `0.0.0.0:8080` by default)
 
@@ -197,7 +197,7 @@ Request flow: `Browser → UI (rate limit + auth + CSRF) → internal/service ch
 
 ## 🐳 Docker deployment
 
-Multi-stage build (builder → runtime), non-root `uiuser` (UID 1000:1000), pinned base images (`golang:1.27.4-alpine`, `alpine:3.24.4`) - never `:latest`. Tag `v1.4.4` exists, and the `docker-build-scan-sign` workflow builds, scans, signs (keyless cosign) and publishes to `ghcr.io/developmi/caddy-waf-ui` **only when a `v*` tag is pushed** - the published image appears at the maintainer's discretion, not automatically. Until then, build from source:
+Multi-stage build (builder → runtime), non-root `uiuser` (UID 1000:1000), digest-pinned base images (`golang:1.27.4-alpine`, `alpine:3.24.4`) - never `:latest`. Tag `v1.4.4` exists, and the `build` workflow (`build.yml`) builds, scans, signs (keyless cosign), verifies, and publishes to `ghcr.io/developmi/caddy-waf-ui` **only when a `v*.*.*` tag is pushed** - the published image appears at the maintainer's discretion, not automatically. Until then, build from source:
 
 ```bash
 docker build -t caddy-waf-ui:local .
@@ -278,8 +278,8 @@ CADDY_UI_AUDIT_LOG=/data/logs/coraza-audit.log
 ACME_EMAIL=admin@example.com
 SITE_ADDRESS=localhost
 BACKEND_UPSTREAM=example-app:80
-CADDY_WAF_IMAGE=ghcr.io/developmi/caddy-waf:v3.7.1
-EXAMPLE_APP_IMAGE=containous/whoami:v1.5.0
+CADDY_WAF_IMAGE=ghcr.io/developmi/caddy-waf:v3.7.2
+EXAMPLE_APP_IMAGE=alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 ```
 
 ---
@@ -294,10 +294,10 @@ make test-race             # unit tests with race detector
 make test-fuzz             # native Go fuzzing suite (slug validation & audit log parsing)
 make test-coverage-gate    # strict coverage verification (fails if statement coverage < 85%)
 make test-coverage         # HTML/summary test coverage report
-make release-ready         # full pre-push gate (fmt, vet, lint, vuln, race, compose, build)
+make release-ready         # full pre-release gate (doctor, check, test-security)
 ```
 
-> CI runs three workflows on every PR against `main`: **lint** (golangci-lint, yamllint, actionlint, hadolint, zizmor), **test** (vet, race-detector tests, build, compose validation), and **build-scan-sign** (multi-arch build + Trivy gate with `vuln,secret,misconfig` scanners and SARIF upload). [Dependabot](.github/dependabot.yml) keeps gomod, Docker and GitHub Actions dependencies up to date (weekly, `chore(deps)` commits). The local pre-push gate `make release-ready` (fmt, vet, lint, vuln, test-race, compose-config, build, docker-build) mirrors what CI enforces - it is the merge gate (see [CONTRIBUTING.md](./CONTRIBUTING.md)). On `v*` tag pushes, build-scan-sign additionally pushes the multi-arch image to GHCR with SBOM, keyless cosign signature, and SLSA provenance.
+> CI runs three workflows on every PR: **lint** (`make lint`), **test** (`make test` + compose validation), and **build** (multi-arch build + `make test-security` Trivy gate with SARIF artifacts). [Dependabot](.github/dependabot.yml) keeps gomod, uv, Docker, Docker Compose, and GitHub Actions dependencies up to date (weekly, `chore(deps):` commits). On `v*.*.*` tag pushes, `build.yml` pushes by digest, gates with `make scan-image`, signs with keyless Cosign + `cosign verify`, attaches CycloneDX SBOM and SLSA provenance, and only then creates release tags.
 
 ---
 
@@ -511,12 +511,8 @@ Licensed under the [MIT License](./LICENSE).
 
 **Maintained by:** Miguel Lozano | Developmi
 
-- **Role:** Cloud & Infrastructure Engineer | FinOps & Bare Metal Specialist
+- **Role:** Infrastructure & DevSecOps Consultant
 - **Philosophy:** _Security is not a feature; it is the baseline._
 - **Website:** [developmi.com](https://developmi.com)
 - **GitHub:** [Miguel Lozano](https://github.com/Miguel-DevOps)
 - **LinkedIn:** [Miguel Lozano](https://www.linkedin.com/in/miguel-dev-ops)
-
----
-
-© 2026 Miguel Lozano | Developmi. All rights reserved.

@@ -1,0 +1,315 @@
+name: build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Build and scan
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Install pinned tools
+        run: make tools
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build image (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          platforms: ${{ matrix.platform }}
+          tags: ${{ steps.image.outputs.name }}:scan
+          cache-from: type=gha
+
+      - name: Security scans (fs, config, base images, final image)
+        if: matrix.platform == 'linux/amd64'
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          PLATFORM: ${{ matrix.platform }}
+        run: make test-security SARIF=1 IMAGE="${IMAGE}:scan" PLATFORM="${PLATFORM}"
+
+      - name: Security scan (final image, arm64)
+        if: matrix.platform == 'linux/arm64'
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          PLATFORM: ${{ matrix.platform }}
+        run: make scan-image SARIF=1 IMAGE="${IMAGE}:scan" PLATFORM="${PLATFORM}"
+
+      - name: Keep SARIF as workflow artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: sarif-${{ strategy.job-index }}
+          path: sarif
+          if-no-files-found: ignore
+
+  sarif:
+    name: Upload SARIF
+    needs: scan
+    if: ${{ always() && github.event_name == 'push' && vars.CODE_SCANNING == 'true' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Download SARIF (amd64)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: sarif-0
+          path: sarif
+
+      - name: Download SARIF (arm64)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: sarif-1
+          path: sarif
+
+      - name: Upload SARIF (fs)
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4
+        with:
+          sarif_file: sarif/scan-fs.sarif
+          category: trivy-scan-fs
+
+      - name: Upload SARIF (config)
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4
+        with:
+          sarif_file: sarif/scan-config.sarif
+          category: trivy-scan-config
+
+      - name: Upload SARIF (image, linux/amd64)
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4
+        with:
+          sarif_file: sarif/scan-image-linux-amd64.sarif
+          category: trivy-scan-image-linux-amd64
+
+      - name: Upload SARIF (image, linux/arm64)
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4
+        with:
+          sarif_file: sarif/scan-image-linux-arm64.sarif
+          category: trivy-scan-image-linux-arm64
+
+  publish:
+    name: Push by digest, scan, sign, attest, verify, tag
+    needs: scan
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install pinned tools
+        run: make tools
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "${GITHUB_OUTPUT}"
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302  # v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=ref,event=tag
+
+      - name: Push multi-arch image by digest (no tags)
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: true
+          sbom: true
+
+      - name: Scan pushed digest (amd64 gate)
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: make scan-image IMAGE="${IMAGE}@${DIGEST}" PLATFORM=linux/amd64
+
+      - name: Scan pushed digest (arm64 gate)
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: make scan-image IMAGE="${IMAGE}@${DIGEST}" PLATFORM=linux/arm64
+
+      - name: Sign image by digest (keyless)
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: tools/bin/cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Verify signature
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          tools/bin/cosign verify \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/build.yml@${GITHUB_REF}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "${IMAGE}@${DIGEST}"
+
+      - name: Generate SBOM
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: tools/bin/syft "${IMAGE}@${DIGEST}" -o cyclonedx-json > sbom.cdx.json
+
+      - name: Attach SBOM attestation
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          tools/bin/cosign attest --yes \
+            --type cyclonedx \
+            --predicate sbom.cdx.json \
+            "${IMAGE}@${DIGEST}"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Verify attestations (SBOM and provenance)
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          IDENTITY="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/build.yml@${GITHUB_REF}"
+          ISSUER="https://token.actions.githubusercontent.com"
+          tools/bin/cosign verify-attestation --type cyclonedx \
+            --certificate-identity "${IDENTITY}" --certificate-oidc-issuer "${ISSUER}" \
+            "${IMAGE}@${DIGEST}" > /dev/null
+          tools/bin/cosign verify-attestation --type slsaprovenance1 \
+            --certificate-identity "${IDENTITY}" --certificate-oidc-issuer "${ISSUER}" \
+            "${IMAGE}@${DIGEST}" > /dev/null
+
+      - name: Create tags on the verified digest
+        id: tag
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          args=()
+          while IFS= read -r tag; do
+            [ -n "${tag}" ] && args+=(-t "${tag}")
+          done <<< "${TAGS}"
+          docker buildx imagetools create "${args[@]}" "${IMAGE}@${DIGEST}"
+
+      - name: Verify tagged references
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            [ -z "${tag}" ] && continue
+            tools/bin/cosign verify \
+              --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/build.yml@${GITHUB_REF}" \
+              --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+              "${tag}" > /dev/null
+          done <<< "${TAGS}"
+
+      - name: Roll back untagged digest on pre-tag failure
+        if: (failure() || cancelled()) && steps.push.outcome == 'success' && steps.tag.outcome == 'skipped'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGES_TOKEN: ${{ secrets.PACKAGES_DELETE_TOKEN }}
+          PACKAGE_VERSION_DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          if [ -z "${PACKAGE_VERSION_DIGEST}" ]; then
+            echo "::error::Rollback failed: PACKAGE_VERSION_DIGEST is empty." >&2
+            exit 1
+          fi
+          IMAGE="${GITHUB_REPOSITORY#*/}"
+          IMAGE="${IMAGE,,}"
+          OWNER_TYPE=$(gh api "/repos/${GITHUB_REPOSITORY}" --jq .owner.type)
+          if [ "${OWNER_TYPE}" = "Organization" ]; then
+            BASE="/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${IMAGE}/versions"
+          else
+            if [ -z "${PACKAGES_TOKEN}" ]; then
+              echo "::error::Unscanned digest ${PACKAGE_VERSION_DIGEST} stays in registry." \
+                "User-owned packages need PACKAGES_DELETE_TOKEN." >&2
+              exit 1
+            fi
+            export GH_TOKEN="${PACKAGES_TOKEN}"
+            BASE="/user/packages/container/${IMAGE}/versions"
+          fi
+          VERSION_ID=$(gh api --paginate "${BASE}" \
+            --jq ".[] | select(.name == \"${PACKAGE_VERSION_DIGEST}\") | .id" | head -n1)
+          if [ -n "${VERSION_ID}" ]; then
+            gh api -X DELETE "${BASE}/${VERSION_ID}"
+            echo "Rolled back untagged package version ${VERSION_ID} (${PACKAGE_VERSION_DIGEST})."
+          else
+            echo "::error::Target digest ${PACKAGE_VERSION_DIGEST} not resolved in registry versions." >&2
+            exit 1
+          fi

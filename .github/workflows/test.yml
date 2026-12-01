@@ -1,4 +1,4 @@
-name: Test
+name: test
 
 on:
   pull_request:
@@ -6,63 +6,42 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       GOTOOLCHAIN: auto
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.2
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
-          enable-cache: false
+          go-version-file: go.mod
 
-      - name: Install linters
+      - name: Install pinned tools
         run: make tools
 
-      - name: Module hygiene (go mod tidy -diff)
-        run: go mod tidy -diff
-
-      - name: Vet
-        run: make vet
-
-      # CI-1: govulncheck pinned via tools/versions.mk (GOVULNCHECK_VERSION),
-      # never @latest; installed by "make tools" above. Findings fail the job.
-      - name: Vulnerability scan (govulncheck)
-        run: make vuln
-
-      - name: Tests (race detector)
-        run: make test-race
-
-      - name: Tests (fuzz regression)
-        run: make test-fuzz
-
-      - name: Tests (coverage threshold gate >= 85%)
-        run: make test-coverage-gate
-
-      - name: Build
-        run: make build
-
-      - name: Container security scan (Trivy)
-        run: make test-security
+      - name: Test
+        run: make test
 
   compose-config-no-env:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
 

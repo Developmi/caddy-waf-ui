@@ -1,57 +1,30 @@
-name: Lint
+name: lint
 
 on:
   pull_request:
-    branches: [main]
-    paths-ignore: ['**.md', 'docs/**']
   push:
     branches: [main]
-    tags: ["v*"]
-    paths-ignore: ['**.md', 'docs/**']
-
-permissions:
-  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       GOTOOLCHAIN: auto
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.2
-        with:
-          enable-cache: false
-
-      - name: Sync Python dependencies
-        run: uv sync --frozen
-
-      - name: Install linters
+      - name: Install pinned tools
         run: make tools
 
-      - name: Lint YAML
-        run: uv run yamllint .
-
-      - name: Lint GitHub Actions
-        run: tools/bin/actionlint
-
-      - name: Lint Dockerfile
-        run: tools/bin/hadolint --failure-threshold warning Dockerfile
-
-      - name: Lint Actions Security
-        run: uv run zizmor .
-
-      # No setup-go: the runner ships a Go toolchain and go.mod pins
-      # `toolchain go1.26.6`, so Go auto-downloads it (GOTOOLCHAIN=auto
-      # is the default). golangci-lint uses that toolchain.
-      - name: Lint Go
-        run: tools/bin/golangci-lint run ./...
+      - name: Lint
+        run: make lint

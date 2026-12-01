@@ -64,7 +64,7 @@ Images are signed with Cosign (keyless, GitHub OIDC):
 
 ```bash
 cosign verify \
-  --certificate-identity "https://github.com/Developmi/caddy-waf-ui/.github/workflows/docker-build-scan-sign.yml@refs/heads/main" \
+  --certificate-identity "https://github.com/Developmi/caddy-waf-ui/.github/workflows/build.yml@refs/heads/main" \
   --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
   ghcr.io/developmi/caddy-waf-ui@sha256:<digest>
 ```

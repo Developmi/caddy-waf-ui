@@ -1,6 +1,6 @@
 services:
   caddy-waf:
-    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.7.1}
+    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.7.2@sha256:787b082ffab1ffa79c76089ec2d01b26c50fc4061a8f96d823e281e184f61d11}
     container_name: caddy-waf
     user: "1337:1337"
     restart: unless-stopped
@@ -15,6 +15,7 @@ services:
       - /tmp:size=64m,noexec,nosuid,nodev
     mem_limit: 512m
     cpus: 1.0
+    pids_limit: 256
     ports:
       - "80:80"
       - "443:443"
@@ -64,8 +65,11 @@ services:
   ui-config-init:
     build: .
     container_name: ui-config-init
+    user: "1000:1000"
     restart: "no"
-    command: ["sh", "/init.sh"]
+    read_only: true
+    network_mode: none
+    entrypoint: ["sh", "/init.sh"]
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -74,6 +78,7 @@ services:
       - /tmp:size=64m,noexec,nosuid,nodev
     mem_limit: 128m
     cpus: 0.50
+    pids_limit: 64
     logging:
       driver: json-file
       options:
@@ -86,13 +91,25 @@ services:
       - caddy-ui-config:/ui-managed:rw
 
   # Example backend service (optional)
-  # Exact pin (no :latest): same criteria as the managed image (v3.7.1).
+  # Immutable Alpine 3.24.4 digest (zero CVEs) serving a minimal HTTP response.
   example-app:
-    image: ${EXAMPLE_APP_IMAGE:-containous/whoami:v1.5.0}
+    image: ${EXAMPLE_APP_IMAGE:-alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf}
     container_name: example-app
+    user: "65534:65534"
     restart: unless-stopped
+    read_only: true
+    entrypoint: ["sh", "-c", "printf 'ok\\n' > /tmp/index.html && exec httpd -f -p 80 -h /tmp"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
     mem_limit: 128m
     cpus: 0.50
+    pids_limit: 64
     logging:
       driver: json-file
       options:
@@ -104,6 +121,7 @@ services:
   caddy-waf-ui:
     build: .
     container_name: caddy-waf-ui
+    user: "1000:1000"
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -114,6 +132,7 @@ services:
       - /tmp:size=64m,noexec,nosuid,nodev
     mem_limit: 256m
     cpus: 0.50
+    pids_limit: 256
     ports:
       # Exposed only on localhost for security
       - "127.0.0.1:8080:8080"

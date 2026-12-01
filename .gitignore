@@ -13,14 +13,28 @@ Caddyfile
 # Certificates and signing material
 *.pem
 *.key
+*.pub
+id_rsa
+id_rsa.pub
+id_ed25519
+id_ed25519.pub
 *.p12
 *.pfx
-*.crt
 cosign.key
+
+# Secrets management (SOPS, age)
+age/keys.txt
+*.sops.*.plaintext
 
 # Supply chain generated artifacts
 sbom.*.json
 *.attestation
+sarif/
+
+# Infrastructure state (zero-trust baseline)
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
 
 # =========================
 # Build outputs / binaries
@@ -68,6 +82,7 @@ __pycache__/
 .coverage.*
 htmlcov/
 .venv/
+.uv/
 venv/
 
 # =========================
@@ -75,9 +90,12 @@ venv/
 # =========================
 .agents
 .codegraph/
+.engram/
 .aider*
 .atl/
+odd/
 openspec/
+audit/
 tools/bin/
 
 # =========================

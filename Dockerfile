@@ -1,7 +1,7 @@
 # Stage 1: Build (builder)
-# Exact toolchain pin: go.mod declares go 1.27.4 (GOTOOLCHAIN=auto does not
-# download versions on each build - reproducibility, no float).
-FROM golang:1.27.4-alpine AS builder
+# Exact toolchain and digest pin: go.mod declares go 1.27.4 (GOTOOLCHAIN=auto
+# does not download versions on each build - reproducibility, no float).
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS builder
 
 # Enable Go modules and configure the working directory
 ENV GO111MODULE=on
@@ -22,23 +22,26 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o caddy-waf-ui ./cmd/server/
 
 # Stage 2: Final image (runtime)
-# Alpine 3.24.4: immutable pin, aligned with caddy-waf ecosystem standards.
-# NEVER use :latest - immutable pin, aligned with the ecosystem.
-FROM alpine:3.24.4
+# Alpine 3.24.4: immutable digest pin, aligned with caddy-waf ecosystem standards.
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+
+ARG VERSION=dev
 
 # Static OCI metadata (supply chain: trace the artifact origin and license)
 LABEL org.opencontainers.image.title="caddy-waf-ui"
-LABEL org.opencontainers.image.description="Self-hosted sidecar management UI for caddy-waf: per-site WAF mode, CRS exclusions, IP rules, log viewer, and rollback"
+LABEL org.opencontainers.image.description="Self-hosted sidecar management UI for caddy-waf: per-site WAF mode, CRS exclusions, IP rules, and rollback"
+LABEL org.opencontainers.image.version="${VERSION}"
 LABEL org.opencontainers.image.source="https://github.com/developmi/caddy-waf-ui"
 LABEL org.opencontainers.image.licenses="MIT"
+LABEL org.opencontainers.image.authors="Miguel Lozano <miguel@developmi.com>"
 
 # Install root certificates and timezone data (useful for logs and external HTTPS calls),
 # create the UI non-root user and the managed directories with user ownership:
 # named volumes inherit the directory ownership on first mount, avoiding permission
 # errors (EACCES) in ui-managed/ and backups/. Pinned package versions (DL3018).
 #
-# TRANSITIONAL PIN — openssl=3.5.9-r1, tzdata=2026f-r0, ca-certificates=20261020-r0 aligned with Alpine 3.24.4 APKINDEX.
-RUN apk --no-cache add ca-certificates=20261020-r0 openssl=3.5.9-r1 tzdata=2026f-r0 \
+# TRANSITIONAL PIN — openssl=3.5.10-r0, tzdata=2026f-r0, ca-certificates=20261020-r0 aligned with Alpine 3.24.4 APKINDEX.
+RUN apk --no-cache add ca-certificates=20261020-r0 openssl=3.5.10-r0 tzdata=2026f-r0 \
     && addgroup -g 1000 -S uiuser \
     && adduser -u 1000 -S uiuser -G uiuser \
     && mkdir -p /ui-managed /backups \
@@ -60,4 +63,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD ["wget", "-qO-", "http://127.0.0.1:8080/health"]
 
 # Entry point
-CMD ["./caddy-waf-ui"]
+ENTRYPOINT ["./caddy-waf-ui"]
