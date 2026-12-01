@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 
 ---
 
+## [1.4.5] - 2026-12-01
+
+### Changed
+
+* **Container Hardening & Digest Pinning (`fix(docker)`)**: Pinned `golang:1.27.4-alpine`, `alpine:3.24.4`, `ghcr.io/developmi/caddy-waf:v3.7.2`, and `example-app` (`alpine:3.24.4`) to immutable `@sha256:` digests; updated Alpine `openssl` pin to **3.5.10-r0**; added `pids_limit` and uniform runtime containment across all Compose services; aligned `.dockerignore` with depth-prefixed secret exclusions; fixed `SC2013` in `scripts/init-ui-managed.sh`.
+* **Deterministic Toolchain & 3-Workflow CI (`ci(workflows)`)**: Replaced `docker-build-scan-sign.yml` with `build.yml` (digest-first push, `make scan-image` per arch, `tools/bin/cosign` keyless sign + `cosign verify`, `tools/bin/syft` CycloneDX SBOM + `cosign attest` + SLSA provenance + `cosign verify-attestation`, and owner-aware digest rollback); aligned `Makefile`, `tools/versions.mk`, `tools/install.sh` (removed host `trivy` symlink), `lint.yml`, `test.yml` (`actions/setup-go` v7.1.0), and `.github/dependabot.yml` (`uv`, `docker-compose`, `groups`).
+* **Documentation & Repository Hygiene (`docs`, `chore(git)`)**: Aligned `.gitignore` with the zero-trust master; updated `README.md` dynamic badges, license footer, and Contact role; aligned `CONTRIBUTING.md` (Go `1.27.4`) and `SECURITY.md` (`build.yml` Cosign identity).
+
+### Security
+
+* **OpenVEX & Scoped Trivy Exception (`chore(security)`)**: Added `vex/caddy-waf-ui-vex.json` (`not_affected` for builder-only `CVE-2026-124709` under `CGO_ENABLED=0`) and scoped 30-day `.trivyignore.yaml` exception (`CVE-2026-116587` in external `caddy-waf:v3.7.2`).
+
+---
+
 ## [1.4.4] - 2026-11-20
 
 ### Changed
@@ -193,6 +207,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 * **Hardened UI Container**: Read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, tmpfs `/tmp`, and OCI labels. Pipeline Trivy scans now include `secret` and `misconfig`.
 * **Authentication & CSRF**: Cookie-session login (HttpOnly, Secure, SameSite=Strict) and HMAC-CSRF double-submit protection on every form. API uses constant-time Bearer token comparison.
 
+[1.4.5]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.4...v1.4.5
 [1.4.4]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.1...v1.4.2
