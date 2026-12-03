@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 
 ---
 
+## [1.4.6] - 2026-12-02
+
+### Security
+
+* **BusyBox & OpenSSL CVE Remediation (`fix(docker)`, `chore(security)`)**: Pinned `busybox=1.37.0-r32`, `busybox-binsh=1.37.0-r32`, and `ssl_client=1.37.0-r32` in `Dockerfile` to mitigate `CVE-2026-140044`; expanded `vex/caddy-waf-ui-vex.json` (`not_affected` for compile-time-only `golang:1.27.4-alpine` builder packages `CVE-2026-140044` and `CVE-2026-107494`); and added `purl`-scoped 30-day `.trivyignore.yaml` exceptions for unpatched upstream base layers (`alpine:3.24.4` and `caddy-waf:v3.7.2`) while enforcing `1.37.0-r32` and `3.5.10-r0` on the final runtime image.
+
+---
+
 ## [1.4.5] - 2026-12-01
 
 ### Changed
@@ -207,6 +215,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 * **Hardened UI Container**: Read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, tmpfs `/tmp`, and OCI labels. Pipeline Trivy scans now include `secret` and `misconfig`.
 * **Authentication & CSRF**: Cookie-session login (HttpOnly, Secure, SameSite=Strict) and HMAC-CSRF double-submit protection on every form. API uses constant-time Bearer token comparison.
 
+[1.4.6]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.5...v1.4.6
 [1.4.5]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.4...v1.4.5
 [1.4.4]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.2...v1.4.3

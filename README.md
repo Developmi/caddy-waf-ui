@@ -112,7 +112,7 @@ export CADDY_ADMIN_URL="http://caddy-waf:2019"
 ```yaml
 # In your existing docker-compose.yml, add:
   caddy-waf-ui:
-    # Tag v1.4.5 exists, and the build workflow (build.yml) signs (keyless
+    # Tag v1.4.6 exists, and the build workflow (build.yml) signs (keyless
     # cosign) and publishes to ghcr.io/developmi/caddy-waf-ui whenever a v*
     # tag is pushed - publication is at the maintainer's discretion. Pin an
     # immutable digest in production (SECURITY.md: never `:latest`). Building
@@ -197,7 +197,7 @@ Request flow: `Browser → UI (rate limit + auth + CSRF) → internal/service ch
 
 ## 🐳 Docker deployment
 
-Multi-stage build (builder → runtime), non-root `uiuser` (UID 1000:1000), digest-pinned base images (`golang:1.27.4-alpine`, `alpine:3.24.4`) - never `:latest`. Tag `v1.4.5` exists, and the `build` workflow (`build.yml`) builds, scans, signs (keyless cosign), verifies, and publishes to `ghcr.io/developmi/caddy-waf-ui` **only when a `v*.*.*` tag is pushed** - the published image appears at the maintainer's discretion, not automatically. Until then, build from source:
+Multi-stage build (builder → runtime), non-root `uiuser` (UID 1000:1000), digest-pinned base images (`golang:1.27.4-alpine`, `alpine:3.24.4`) - never `:latest`. Tag `v1.4.6` exists, and the `build` workflow (`build.yml`) builds, scans, signs (keyless cosign), verifies, and publishes to `ghcr.io/developmi/caddy-waf-ui` **only when a `v*.*.*` tag is pushed** - the published image appears at the maintainer's discretion, not automatically. Until then, build from source:
 
 ```bash
 docker build -t caddy-waf-ui:local .
