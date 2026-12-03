@@ -1,9 +1,26 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "https://openvex.dev/docs/public/vex-5e8f686ef773d1cf3c0e1a1a9da68a6a30d9b7db642e4a4fbd9547a4247c95ee",
+  "@id": "merged-vex-32e9a8166b0d1b417e61407a73f7a29996ce270c04fe80ab80131401da595d9b",
   "author": "Miguel Lozano \u003cmiguel@developmi.com\u003e",
   "version": 1,
   "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-107494"
+      },
+      "products": [
+        {
+          "@id": "pkg:apk/alpine/libcrypto3@3.5.9-r0"
+        },
+        {
+          "@id": "pkg:apk/alpine/libssl3@3.5.9-r0"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "golang:1.27.4-alpine is a compile-time-only builder stage (CGO_ENABLED=0); libcrypto3/libssl3 3.5.9-r0 are never linked into caddy-waf-ui and the runtime image pins openssl=3.5.10-r0.",
+      "timestamp": "2026-12-03T02:57:18.227285519Z"
+    },
     {
       "vulnerability": {
         "name": "CVE-2026-124709"
@@ -18,9 +35,29 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "golang:1.27.4-alpine is a compile-time-only builder stage (CGO_ENABLED=0); libcrypto3/libssl3 3.5.9-r0 are never linked into caddy-waf-ui and are absent from the alpine:3.24.4 runtime image (which pins openssl=3.5.9-r2).",
-      "timestamp": "2026-12-01T15:51:05.21611174Z"
+      "impact_statement": "golang:1.27.4-alpine is a compile-time-only builder stage (CGO_ENABLED=0); libcrypto3/libssl3 3.5.9-r0 are never linked into caddy-waf-ui and are absent from the alpine:3.24.4 runtime image (which pins openssl=3.5.10-r0).",
+      "timestamp": "2026-12-03T02:57:18.213324585Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140044"
+      },
+      "products": [
+        {
+          "@id": "pkg:apk/alpine/busybox@1.37.0-r31"
+        },
+        {
+          "@id": "pkg:apk/alpine/busybox-binsh@1.37.0-r31"
+        },
+        {
+          "@id": "pkg:apk/alpine/ssl_client@1.37.0-r31"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "golang:1.27.4-alpine is a compile-time-only builder stage (CGO_ENABLED=0); busybox 1.37.0-r31 is never included in caddy-waf-ui and the runtime image pins busybox=1.37.0-r32, busybox-binsh=1.37.0-r32, and ssl_client=1.37.0-r32.",
+      "timestamp": "2026-12-03T02:57:18.237426821Z"
     }
   ],
-  "timestamp": "2026-12-01T15:51:05Z"
+  "timestamp": "2026-12-03T02:57:18Z"
 }
