@@ -34,6 +34,7 @@ flowchart LR
 | **v1.4.3** | Go 1.27.4 & Alpine 3.24.4 Maintenance | Upgraded Go toolchain to 1.27.4 (4 CVEs mitigated), runtime to Alpine 3.24.4, Trivy to 0.76.2, and aligned default WAF image to `caddy-waf:v3.7.0`. |
 | **v1.4.4** | Alpine Package Alignment & Actions Modernization | Updated `openssl` pin to `3.5.9-r1` in Alpine 3.24.4 runtime, modernized GitHub Actions (`login-action` v4.8.0, `cosign-installer` v4.1.3, `upload-sarif` v4.39.3), and stabilized `govulncheck` at `v1.9.0`. |
 | **v1.4.5** | Preflight Hardening, Digest-First CI & VEX | Pinned base and Compose images (`caddy-waf:v3.7.2`, `alpine:3.24.4`, `golang:1.27.4-alpine`) to `@sha256:` digests, bumped `openssl=3.5.10-r0`, enforced deterministic `Makefile`/`tools/` and 3-workflow CI (`build.yml` digest-first publish + `cosign verify`), added `vex/caddy-waf-ui-vex.json` + `.trivyignore.yaml`, and aligned docs/hygiene. |
+| **v1.4.6** | BusyBox & OpenSSL CVE Remediation | Pinned `busybox`/`busybox-binsh`/`ssl_client` to `1.37.0-r32` (`CVE-2026-140044`), updated `vex/caddy-waf-ui-vex.json` for builder-only `CVE-2026-107494` and `CVE-2026-140044`, and scoped `.trivyignore.yaml` for unpatched upstream base layers. |
 
 ---
 
