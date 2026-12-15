@@ -4,7 +4,7 @@ vulnerabilities:
       - pkg:golang/github.com/go-jose/go-jose/v3@v3.0.5
     expired_at: 2026-12-31
     statement: >-
-      Justification: Upstream caddy-waf:v3.7.2 bundles go-jose/v3 v3.0.5 with no
+      Justification: Upstream caddy-waf:v3.8.0 bundles go-jose/v3 v3.0.5 with no
       upstream fix yet; caddy-waf-ui does not use JWK/JWT parsing directly and
       this exception is scoped strictly to the external caddy-waf compose image.
       Owner: Miguel Lozano (Developmi)

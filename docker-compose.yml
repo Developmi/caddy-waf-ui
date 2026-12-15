@@ -1,6 +1,6 @@
 services:
   caddy-waf:
-    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.7.2@sha256:787b082ffab1ffa79c76089ec2d01b26c50fc4061a8f96d823e281e184f61d11}
+    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.8.0@sha256:43bbf8f9e5251ddc53197ff09e596042b2d20d313436ccc371c6cce920d7e9e0}
     container_name: caddy-waf
     user: "1337:1337"
     restart: unless-stopped
@@ -93,7 +93,7 @@ services:
   # Example backend service (optional)
   # Immutable Alpine 3.24.4 digest (zero CVEs) serving a minimal HTTP response.
   example-app:
-    image: ${EXAMPLE_APP_IMAGE:-alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf}
+    image: ${EXAMPLE_APP_IMAGE:-alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc}
     container_name: example-app
     user: "65534:65534"
     restart: unless-stopped
