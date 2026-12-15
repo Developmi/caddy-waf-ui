@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 
 ---
 
+## [1.4.7] - 2026-12-14
+
+### Changed
+
+* **Runtime & Base Image Upgrades (`chore(deps)`, `fix(docker)`)**: Upgraded Go toolchain and `go.mod` to **Go 1.27.5** (`golang:1.27.5-alpine`), runtime base image to **Alpine 3.25.0** (`busybox`, `busybox-binsh`, `ssl_client` pinned to `1.38.0-r9`), and Compose `CADDY_WAF_IMAGE` / `EXAMPLE_APP_IMAGE` to `caddy-waf:v3.8.0` and `alpine:3.25.0`.
+* **Documentation & VEX Alignment (`docs`, `chore(security)`)**: Updated `vex/caddy-waf-ui-vex.json` impact statements for `golang:1.27.5-alpine` and `alpine:3.25.0`; synced `AGENTS.md` (`openssl=3.5.10-r0`, `Go 1.27.5`, `Alpine 3.25.0`, `build.yml`), `README.md`, and `SECURITY.md` (`v1.4.7`).
+
+---
+
 ## [1.4.6] - 2026-12-02
 
 ### Security
@@ -215,6 +224,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 * **Hardened UI Container**: Read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, tmpfs `/tmp`, and OCI labels. Pipeline Trivy scans now include `secret` and `misconfig`.
 * **Authentication & CSRF**: Cookie-session login (HttpOnly, Secure, SameSite=Strict) and HMAC-CSRF double-submit protection on every form. API uses constant-time Bearer token comparison.
 
+[1.4.7]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.6...v1.4.7
 [1.4.6]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.5...v1.4.6
 [1.4.5]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.4...v1.4.5
 [1.4.4]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.3...v1.4.4
