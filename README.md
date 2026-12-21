@@ -7,7 +7,7 @@
 > _Sidecar management UI for [caddy-waf](https://github.com/Developmi/caddy-waf): per-site WAF mode, CRS exclusions, IP rules, and rollback without modifying your base Caddyfile._
 
 [![Version](https://img.shields.io/github/v/tag/Developmi/caddy-waf-ui?sort=semver&style=for-the-badge&label=Version)](https://github.com/Developmi/caddy-waf-ui/tags)
-[![Go](https://img.shields.io/badge/Go-1.27.4--stdlib--only-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
+[![Go](https://img.shields.io/badge/Go-1.27.5--stdlib--only-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
 [![License](https://img.shields.io/github/license/Developmi/caddy-waf-ui?style=for-the-badge)](./LICENSE)
 [![Status](https://img.shields.io/badge/Status-Production_Active-brightgreen?style=for-the-badge)](./CHANGELOG.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/Developmi/caddy-waf-ui/test.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/Developmi/caddy-waf-ui/actions)
@@ -47,7 +47,7 @@
 
 **It does NOT replace Ansible.** Your base Caddyfile remains Ansible-owned and immutable from the UI's perspective. The UI writes exclusively to a dedicated `ui-managed/` volume that Caddy imports as an overlay.
 
-```
+```text
 Internet → Caddy (base Caddyfile, Ansible-owned, :ro)
                 └── per-slug overlay imports from ui-managed/ (INTEGRATION.md §5)  ← UI writes here only
                          ↑
@@ -68,7 +68,7 @@ Internet → Caddy (base Caddyfile, Ansible-owned, :ro)
 ## Prerequisites
 
 - Docker 24.x+ and Docker Compose v2.x+
-- the `caddy-waf` stack v3.7.2+ (image `ghcr.io/developmi/caddy-waf`) running with `caddy_admin_enabled: true` - note: the WAF stack and this UI have independent version lines
+- the `caddy-waf` stack v3.9.1+ (image `ghcr.io/developmi/caddy-waf`) running with `caddy_admin_enabled: true` - note: the WAF stack and this UI have independent version lines
 - Caddy Admin API reachable at `caddy:2019` (Docker internal network only)
 - Tailscale or equivalent for UI access (UI binds to `0.0.0.0:8080` by default)
 
@@ -278,8 +278,8 @@ CADDY_UI_AUDIT_LOG=/data/logs/coraza-audit.log
 ACME_EMAIL=admin@example.com
 SITE_ADDRESS=localhost
 BACKEND_UPSTREAM=example-app:80
-CADDY_WAF_IMAGE=ghcr.io/developmi/caddy-waf:v3.7.2
-EXAMPLE_APP_IMAGE=alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+CADDY_WAF_IMAGE=ghcr.io/developmi/caddy-waf:v3.9.1@sha256:b2af2587337d44af59ef06c49fca36011c3a8cc98251e8ad41966ee1ce2ef53e
+EXAMPLE_APP_IMAGE=alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 ```
 
 ---

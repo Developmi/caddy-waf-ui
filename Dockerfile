@@ -40,8 +40,8 @@ LABEL org.opencontainers.image.authors="Miguel Lozano <miguel@developmi.com>"
 # named volumes inherit the directory ownership on first mount, avoiding permission
 # errors (EACCES) in ui-managed/ and backups/. Pinned package versions (DL3018).
 #
-# TRANSITIONAL PIN — busybox/busybox-binsh/ssl_client=1.38.0-r9, openssl=3.5.10-r0, tzdata=2026f-r0, ca-certificates=20261020-r0 aligned with Alpine 3.25.0 APKINDEX.
-RUN apk --no-cache add busybox=1.38.0-r9 busybox-binsh=1.38.0-r9 ssl_client=1.38.0-r9 ca-certificates=20261020-r0 openssl=3.5.10-r0 tzdata=2026f-r0 \
+# TRANSITIONAL PIN — busybox/busybox-binsh/ssl_client=1.38.0-r13 (fixes CVE-2026-124747), openssl=3.5.10-r0, tzdata=2026f-r0, ca-certificates=20261020-r0 aligned with Alpine 3.25.0 APKINDEX.
+RUN apk --no-cache add busybox=1.38.0-r13 busybox-binsh=1.38.0-r13 ssl_client=1.38.0-r13 ca-certificates=20261020-r0 openssl=3.5.10-r0 tzdata=2026f-r0 \
     && addgroup -g 1000 -S uiuser \
     && adduser -u 1000 -S uiuser -G uiuser \
     && mkdir -p /ui-managed /backups \
