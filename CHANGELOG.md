@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 
 ---
 
+## [1.4.8] - 2026-12-20
+
+### Security
+
+* **BusyBox CVE-2026-124747 Remediation (`fix(docker)`, `chore(security)`)**: Upgraded `busybox`, `busybox-binsh`, and `ssl_client` pins in `Dockerfile` to `1.38.0-r13` (resolving `CVE-2026-124747`); pruned resolved `CVE-2026-107494` and `CVE-2026-140044` exceptions from `.trivyignore.yaml`; scoped `CVE-2026-116587` (`caddy-waf:v3.9.1`) and `CVE-2026-124747` (`1.38.0-r9` base digests) with deadline `2027-01-19`.
+
+### Changed
+
+* **Upstream `caddy-waf` Alignment & Hygiene (`fix(docker)`, `ci`, `chore(git)`, `docs`)**: Updated default `CADDY_WAF_IMAGE` pin to `ghcr.io/developmi/caddy-waf:v3.9.1@sha256:b2af2587337d44af59ef06c49fca36011c3a8cc98251e8ad41966ee1ce2ef53e` across `docker-compose.yml`, `.env.example`, and `README.md`; annotated `upload-sarif` SHA pin with `# v4.39.5` in `build.yml`; aligned `.gitignore` (`*.env`, `!*.env.example`, `.vscode/*`); synced `README.md` (Go `1.27.5` badge, `v3.9.1+` prerequisites) and `CONTRIBUTING.md` (`go 1.27.5`).
+
+---
+
 ## [1.4.7] - 2026-12-14
 
 ### Changed
@@ -224,6 +236,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 * **Hardened UI Container**: Read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, tmpfs `/tmp`, and OCI labels. Pipeline Trivy scans now include `secret` and `misconfig`.
 * **Authentication & CSRF**: Cookie-session login (HttpOnly, Secure, SameSite=Strict) and HMAC-CSRF double-submit protection on every form. API uses constant-time Bearer token comparison.
 
+[1.4.8]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.7...v1.4.8
 [1.4.7]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.6...v1.4.7
 [1.4.6]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.5...v1.4.6
 [1.4.5]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.4...v1.4.5
