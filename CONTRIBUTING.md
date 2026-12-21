@@ -6,7 +6,7 @@ Thank you for your interest in contributing. This project follows the Developmi 
 
 Requirements:
 
-- Go 1.27.x - `go.mod` pins `go 1.27.4` (newer Go auto-downloads the pinned toolchain)
+- Go 1.27.x - `go.mod` pins `go 1.27.5` (newer Go auto-downloads the pinned toolchain)
 - Docker (and Docker Compose v2) - for the full stack and image builds
 - [uv](https://docs.astral.sh/uv/) - for Python tooling (yamllint, zizmor)
 
@@ -38,7 +38,7 @@ This project uses [Conventional Commits](https://www.conventionalcommits.org/):
 feat(ui): add per-site rate limit toggle
 fix(auth): resolve token refresh race condition
 docs: update README with deployment instructions
-chore(config): bump Go toolchain to 1.27.4
+chore(config): bump Go toolchain to 1.27.5
 refactor(api): extract WAF mode service
 perf(handlers): reduce allocations in audit log view
 test(integration): cover rollback snapshot ordering
