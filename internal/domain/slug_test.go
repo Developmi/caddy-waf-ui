@@ -17,7 +17,7 @@ func TestDomainSlug(t *testing.T) {
 	}{
 		{"Normal domain", "api.example.com", "api_example_com"},
 		{"Wildcard domain", "*.example.com", "wildcard_example_com"},
-		{"Domain with hyphens", "mi-sitio.com", "mi_sitio_com"},
+		{"Domain with hyphens", "my-site.com", "my_site_com"},
 		{"Uppercase domain", "API.EXAMPLE.COM", "api_example_com"},
 	}
 

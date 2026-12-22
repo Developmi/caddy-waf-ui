@@ -115,7 +115,7 @@ func TestBackupRetention(t *testing.T) {
 // as "nothing to back up" (finding J1).
 func TestBackupSourceStatErrorReturnsError(t *testing.T) {
 	tmpDir := t.TempDir()
-	managedAsFile := filepath.Join(tmpDir, "managed-es-un-archivo")
+	managedAsFile := filepath.Join(tmpDir, "managed-is-a-file")
 	if err := os.WriteFile(managedAsFile, []byte("x"), 0640); err != nil {
 		t.Fatalf("failed to seed file: %v", err)
 	}

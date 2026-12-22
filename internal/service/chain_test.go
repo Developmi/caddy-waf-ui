@@ -491,7 +491,7 @@ func TestRollbackMissingSnapshotFailsWithoutReload(t *testing.T) {
 // without depending on permissions (also works as root).
 func breakBackupDir(t *testing.T, tmp string) string {
 	t.Helper()
-	file := filepath.Join(tmp, "backup-es-un-archivo")
+	file := filepath.Join(tmp, "backup-is-a-file")
 	if err := os.WriteFile(file, []byte("x"), 0640); err != nil {
 		t.Fatalf("failed seeding backup file: %v", err)
 	}

@@ -163,7 +163,7 @@ func TestValidateDomainAcceptsValidHostnames(t *testing.T) {
 		{"Short label", "a.io"},
 		{"Single label", "a"},
 		{"Subdomains", "sub.domain.example.com"},
-		{"Internal hyphens", "mi-sitio.com"},
+		{"Internal hyphens", "my-site.com"},
 		{"Punycode", "xn--bcher-kva.example"},
 		{"Digits only", "127.0.0.1"},
 		{"Wildcard domain", "*.example.com"},
