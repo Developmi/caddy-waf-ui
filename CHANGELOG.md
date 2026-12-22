@@ -6,6 +6,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 
 ---
 
+## [1.4.9] - 2026-12-22
+
+### Changed
+
+* **Structured log key (`fix(domain)`)**: scanner warnings now report the overlay file name under the `file` key instead of `archivo`. Log pipelines that filter or alert on `archivo` must switch to `file`.
+* **Upstream baseline sync (`docs`, `fix(compose)`)**: `Caddyfile.example` follows the `caddy-waf:v3.9.1` baseline (global `metrics`, `(upstream_resilience)` snippet on every `reverse_proxy`, `email {$ACME_EMAIL:}`). Copy it over any local `Caddyfile` (the integration tests require both to be byte-identical). The `caddy-waf` compose healthcheck now probes `:2019/metrics` instead of `pgrep caddy`.
+
+### Added
+
+* **Build version in the binary**: `-X main.version` is stamped from the `VERSION` build argument (tag version on release builds, `dev` otherwise) and logged at startup.
+* **`CODEOWNERS`**: every pull request requires a maintainer review.
+* **Tests**: `main()` exit path and startup version log (`cmd/server` coverage 80% to 100%), scanner log key, and an example-Caddyfile baseline check.
+
+### Fixed
+
+* **`SECURITY.md` signature verification**: the `cosign verify` identity now uses `refs/tags/v<version>`, matching the tag-triggered signing workflow.
+* **Language consistency**: remaining Spanish fixtures, comments, and test data translated to English.
+
+---
+
 ## [1.4.8] - 2026-12-20
 
 ### Security
