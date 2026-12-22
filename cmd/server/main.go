@@ -13,12 +13,18 @@ import (
 	"github.com/developmi/caddy-waf-ui/internal/ui"
 )
 
+// version is injected at build time (-ldflags "-X main.version=...").
+var version = "dev"
+
+// exit is swapped in tests to cover main without terminating the process.
+var exit = os.Exit
+
 func main() {
 	if err := run(func(srv *http.Server) error {
 		return srv.ListenAndServe()
 	}); err != nil {
 		slog.Error("failed to start the server", "error", err)
-		os.Exit(1)
+		exit(1)
 	}
 }
 
@@ -30,7 +36,7 @@ func run(serve func(*http.Server) error) error {
 	// 2. Read the environment configuration for the listening port
 	bindAddr := config.BindAddr()
 
-	slog.Info("starting Caddy WAF UI", "bind", bindAddr)
+	slog.Info("starting Caddy WAF UI", "version", version, "bind", bindAddr)
 	srv := newServer(bindAddr, buildHandler())
 	return serve(srv)
 }

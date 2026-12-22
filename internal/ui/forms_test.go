@@ -230,7 +230,7 @@ func TestHandleFormSetModeInvalidModeFlashError(t *testing.T) {
 // list (W2, readExclusions-error branch of forms.go).
 func TestHandleFormAddExclusionReadErrorFlashError(t *testing.T) {
 	setupUIEnv(t)
-	file := filepath.Join(t.TempDir(), "managed-es-un-archivo")
+	file := filepath.Join(t.TempDir(), "managed-is-a-file")
 	if err := os.WriteFile(file, []byte("x"), 0640); err != nil {
 		t.Fatalf("failed seeding file: %v", err)
 	}
@@ -291,7 +291,7 @@ func TestHandleFormAddIPRuleInvalidActionFlashError(t *testing.T) {
 // branch).
 func TestHandleFormAddIPRuleReadErrorFlashError(t *testing.T) {
 	setupUIEnv(t)
-	file := filepath.Join(t.TempDir(), "managed-es-un-archivo")
+	file := filepath.Join(t.TempDir(), "managed-is-a-file")
 	if err := os.WriteFile(file, []byte("x"), 0640); err != nil {
 		t.Fatalf("failed seeding file: %v", err)
 	}

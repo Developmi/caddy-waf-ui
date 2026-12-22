@@ -18,6 +18,20 @@ flowchart LR
 
 ---
 
+## 🧭 North Star
+
+`caddy-waf-ui` is the **safe-change control plane for a self-hosted caddy-waf edge**: every change an operator makes follows one reversible loop (validate, snapshot, apply, verify, roll back), stays auditable, and can be exported as code. It is deliberately small and does not try to be a general WAF console.
+
+What follows from that, in priority order:
+
+1. **Safety before features**: the preflight validator (v1.5.0), re-authentication for destructive actions and mTLS to the Admin API come before any new tuning screen.
+2. **Sidecar parity with caddy-waf**: each caddy-waf release defines the supported baseline; the UI tracks it and declares the compatibility range, never the other way around.
+3. **Presets for the workloads that sit behind the edge**: per-site tuning profiles (for example a hardened WordPress profile with its CRS exclusions) so common stacks start from a reviewed baseline instead of hand-written exclusions.
+4. **GitOps exit**: the v3.0.0 Ansible/Vault export keeps the UI optional; the configuration it manages must always be reproducible without it (cloud-exit and sovereignty axes).
+5. **Passive findings in, WAF rules out (exploratory)**: results from passive audits of a site (for example missing headers or exposed paths) can suggest exclusions or rules for review, never apply them automatically.
+
+---
+
 ## 📌 Status & Milestones
 
 ### ✅ Completed Milestones
@@ -35,6 +49,9 @@ flowchart LR
 | **v1.4.4** | Alpine Package Alignment & Actions Modernization | Updated `openssl` pin to `3.5.9-r1` in Alpine 3.24.4 runtime, modernized GitHub Actions (`login-action` v4.8.0, `cosign-installer` v4.1.3, `upload-sarif` v4.39.3), and stabilized `govulncheck` at `v1.9.0`. |
 | **v1.4.5** | Preflight Hardening, Digest-First CI & VEX | Pinned base and Compose images (`caddy-waf:v3.7.2`, `alpine:3.24.4`, `golang:1.27.4-alpine`) to `@sha256:` digests, bumped `openssl=3.5.10-r0`, enforced deterministic `Makefile`/`tools/` and 3-workflow CI (`build.yml` digest-first publish + `cosign verify`), added `vex/caddy-waf-ui-vex.json` + `.trivyignore.yaml`, and aligned docs/hygiene. |
 | **v1.4.6** | BusyBox & OpenSSL CVE Remediation | Pinned `busybox`/`busybox-binsh`/`ssl_client` to `1.37.0-r32` (`CVE-2026-140044`), updated `vex/caddy-waf-ui-vex.json` for builder-only `CVE-2026-107494` and `CVE-2026-140044`, and scoped `.trivyignore.yaml` for unpatched upstream base layers. |
+| **v1.4.7** | Go 1.27.5 & Alpine 3.25.0 | Go 1.27.5 toolchain, Alpine 3.25.0 runtime with pinned `busybox`/`openssl`, and upstream `caddy-waf:v3.8.0` alignment. |
+| **v1.4.8** | Upstream v3.9.1 & BusyBox Fix | Default WAF image `caddy-waf:v3.9.1` by digest, `busybox` `1.38.0-r13` (`CVE-2026-124747`), pruned resolved exceptions. |
+| **v1.4.9** | Audit Fixes & Upstream Baseline | `Caddyfile.example` aligned with the v3.9.1 baseline, `cosign verify` docs fixed, build version in the binary, English log key `file`, `CODEOWNERS`, `cmd/server` coverage 100%. |
 
 ---
 
@@ -47,6 +64,10 @@ Focused on operational ergonomics, bulk data portability, and audit resilience w
 - [ ] **Audit Log Auto-Rotation & Pruning (`internal/logs`)**:
   - Implement size-based threshold rotation (configurable via `CADDY_UI_LOG_ROTATE_SIZE_MB`, default `32MB`) with retention window (`CADDY_UI_LOG_MAX_BACKUPS`, default `5`).
   - Graceful streaming tailing that handles inode rotation without dropping events.
+- [ ] **Overlay Preflight Validator (`internal/caddy`, `internal/service`)**:
+  - Dry-run every generated overlay before it touches `/ui-managed`: render the candidate Caddyfile and POST it to the Admin API `/adapt` endpoint, which parses it without applying it. An unknown directive (for example `coraza_waf` on an image that lacks the module) or a syntax error is rejected with the adapter message, so the live configuration is never reloaded with a config Caddy cannot load.
+  - Compatibility gate against the running `caddy-waf` line: `CADDY_WAF_MIN_VERSION` (default: the version this UI release is tested with) is compared with the version reported by the target, and the UI shows a blocking banner on mismatch instead of failing at reload time.
+  - Today the UI validates domains, exclusion IDs and the post-reload read-back; nothing checks the full config before the reload, which is the gap this closes. Standard library only (`net/http`, `encoding/json`).
 - [ ] **Bulk Rule & Exclusion Import/Export (JSON)**:
   - Export active per-domain exclusions and IP rules to portable JSON schema.
   - Idempotent import validation with schema verification and dry-run syntax checks prior to disk write.

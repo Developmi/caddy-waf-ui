@@ -6,6 +6,7 @@ FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d9
 # Enable Go modules and configure the working directory
 ENV GO111MODULE=on
 WORKDIR /app
+ARG VERSION=dev
 
 # Copy the module file
 COPY go.mod ./
@@ -18,8 +19,9 @@ COPY . .
 
 # Build the static binary
 # CGO_ENABLED=0 ensures the binary does not depend on dynamic C libraries
-# -ldflags="-w -s" reduces the binary size by stripping debug information
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o caddy-waf-ui ./cmd/server/
+# -ldflags="-w -s" reduces the binary size by stripping debug information;
+# -X main.version stamps the build version into the binary
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s -X main.version=${VERSION}" -o caddy-waf-ui ./cmd/server/
 
 # Stage 2: Final image (runtime)
 # Alpine 3.25.0: immutable digest pin, aligned with caddy-waf ecosystem standards.

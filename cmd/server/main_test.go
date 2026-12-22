@@ -1,8 +1,11 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -119,5 +122,42 @@ func TestRun(t *testing.T) {
 	}
 	if !called {
 		t.Error("expected serve callback to be invoked")
+	}
+}
+
+// TestMainExitsOnServeError covers main(): a server that cannot listen must
+// log the failure and exit with status 1.
+func TestMainExitsOnServeError(t *testing.T) {
+	t.Setenv("CADDY_UI_BIND", "invalid")
+	code := -1
+	prev := exit
+	exit = func(c int) { code = c }
+	t.Cleanup(func() { exit = prev })
+
+	main()
+
+	if code != 1 {
+		t.Errorf("expected exit code 1, got %d", code)
+	}
+}
+
+// TestRunLogsVersion pins that the startup log carries the build version.
+func TestRunLogsVersion(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prevOut, prevVer := os.Stdout, version
+	os.Stdout, version = w, "9.9.9-test"
+	t.Cleanup(func() { os.Stdout, version = prevOut, prevVer })
+
+	if err := run(func(*http.Server) error { return nil }); err != nil {
+		t.Fatalf("run failed: %v", err)
+	}
+	_ = w.Close()
+	out, _ := io.ReadAll(r)
+
+	if !strings.Contains(string(out), `"version":"9.9.9-test"`) {
+		t.Errorf("startup log must include the version, got %s", out)
 	}
 }

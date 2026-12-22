@@ -142,7 +142,7 @@ func TestAPISetModeInvalidDomainReturns400(t *testing.T) {
 func TestAPISetModeServiceErrorReturns500(t *testing.T) {
 	handler := setupUIEnv(t)
 	// managedDir points at a file: the previous-state read fails with ENOTDIR.
-	file := filepath.Join(t.TempDir(), "managed-es-un-archivo")
+	file := filepath.Join(t.TempDir(), "managed-is-a-file")
 	if err := os.WriteFile(file, []byte("x"), 0640); err != nil {
 		t.Fatalf("failed seeding file: %v", err)
 	}
@@ -240,7 +240,7 @@ func TestAPISetExclusionsInvalidDomainReturns400(t *testing.T) {
 // state) still returns 500 - only the payload validation is 400.
 func TestAPISetExclusionsServiceErrorReturns500(t *testing.T) {
 	handler := setupUIEnv(t)
-	file := filepath.Join(t.TempDir(), "managed-es-un-archivo")
+	file := filepath.Join(t.TempDir(), "managed-is-a-file")
 	if err := os.WriteFile(file, []byte("x"), 0640); err != nil {
 		t.Fatalf("failed seeding file: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestAPISetIPRulesInvalidDomainReturns400(t *testing.T) {
 // payload validation is 400.
 func TestAPISetIPRulesServiceErrorReturns500(t *testing.T) {
 	handler := setupUIEnv(t)
-	file := filepath.Join(t.TempDir(), "managed-es-un-archivo")
+	file := filepath.Join(t.TempDir(), "managed-is-a-file")
 	if err := os.WriteFile(file, []byte("x"), 0640); err != nil {
 		t.Fatalf("failed seeding file: %v", err)
 	}
@@ -368,7 +368,7 @@ func TestAPISetIPRulesSuccess(t *testing.T) {
 // of directory) produces 500 - never an invented JSON (W2).
 func TestAPIListBackupsCorruptDirReturns500(t *testing.T) {
 	handler := setupUIEnv(t)
-	file := filepath.Join(t.TempDir(), "backup-es-un-archivo")
+	file := filepath.Join(t.TempDir(), "backup-is-a-file")
 	if err := os.WriteFile(file, []byte("x"), 0640); err != nil {
 		t.Fatalf("failed seeding file: %v", err)
 	}
@@ -458,7 +458,7 @@ func TestAPIRollbackInvalidDomainReturns400(t *testing.T) {
 // ErrInvalidBackup is translated to 500 (W2, generic error branch).
 func TestAPIRollbackServiceErrorReturns500(t *testing.T) {
 	handler := setupUIEnv(t)
-	file := filepath.Join(t.TempDir(), "backup-es-un-archivo")
+	file := filepath.Join(t.TempDir(), "backup-is-a-file")
 	if err := os.WriteFile(file, []byte("x"), 0640); err != nil {
 		t.Fatalf("failed seeding file: %v", err)
 	}

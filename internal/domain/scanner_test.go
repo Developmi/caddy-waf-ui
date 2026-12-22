@@ -1,6 +1,8 @@
 package domain_test
 
 import (
+	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -66,7 +68,7 @@ func TestScanRegistersSitesFromHeaders(t *testing.T) {
 
 	// File without a header: skipped (not registered) and the scan continued
 	// with the rest.
-	if _, ok := findSite(sites, "sin_cabecera"); ok {
+	if _, ok := findSite(sites, "missing_header"); ok {
 		t.Error("the file without a header should not have been registered")
 	}
 
@@ -169,5 +171,26 @@ func TestScanMissingDirReturnsEmpty(t *testing.T) {
 	}
 	if len(sites) != 0 {
 		t.Errorf("without a directory: expected an empty list, found %d sites", len(sites))
+	}
+}
+
+// TestScanWarningUsesEnglishFileKey pins the structured log key of the scan
+// warnings: the overlay file name is reported under "file".
+func TestScanWarningUsesEnglishFileKey(t *testing.T) {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	if _, err := domain.NewScanner("testdata").Scan(); err != nil {
+		t.Fatalf("Scan failed: %v", err)
+	}
+
+	out := buf.String()
+	if !bytes.Contains(buf.Bytes(), []byte(`"file":"waf-missing_header.conf"`)) {
+		t.Errorf("expected key %q with the skipped file name, got %s", "file", out)
+	}
+	if bytes.Contains(buf.Bytes(), []byte(`"archivo"`)) {
+		t.Errorf("legacy key %q must not be emitted, got %s", "archivo", out)
 	}
 }

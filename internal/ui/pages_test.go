@@ -268,7 +268,7 @@ func findCookie(cookies []*http.Cookie, name string) *http.Cookie {
 // a clean URL with the ephemeral cookie, and the render consumes and deletes
 // the cookie (a refresh does not re-show it).
 func TestOverviewScanFailureRendersEmptyState(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "managed-es-un-archivo")
+	file := filepath.Join(t.TempDir(), "managed-is-a-file")
 	if err := os.WriteFile(file, []byte("x"), 0640); err != nil {
 		t.Fatalf("failed seeding file: %v", err)
 	}
