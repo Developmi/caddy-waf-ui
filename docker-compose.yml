@@ -39,7 +39,7 @@ services:
       # Backend upstream used by Caddyfile
       - BACKEND_UPSTREAM=${BACKEND_UPSTREAM:-example-app:80}
     healthcheck:
-      test: ["CMD-SHELL", "pgrep caddy >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:2019/metrics || exit 1"]
       interval: 30s
       timeout: 3s
       retries: 3

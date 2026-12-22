@@ -173,3 +173,31 @@ func TestCaddyfileImportCountsMatchContract(t *testing.T) {
 		t.Errorf("expected 3 uses of `import waf` (example.com, assets, ws), got %d", snippetImports)
 	}
 }
+
+// TestCaddyfileExampleTracksUpstreamBaseline pins the parts of the example
+// that follow the caddy-waf baseline: HTTP metrics, the upstream resilience
+// snippet applied to every reverse_proxy, and an ACME email that defaults to
+// empty so a missing variable does not break the config.
+func TestCaddyfileExampleTracksUpstreamBaseline(t *testing.T) {
+	content := string(readRepoFile(t, "Caddyfile.example"))
+
+	for _, want := range []string{
+		"\n    metrics\n",
+		"(upstream_resilience) {",
+		"email {$ACME_EMAIL:}",
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("Caddyfile.example is missing %q", want)
+		}
+	}
+
+	proxies := 0
+	for _, l := range strings.Split(content, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "reverse_proxy ") {
+			proxies++
+		}
+	}
+	if got, want := strings.Count(content, "import upstream_resilience"), proxies; got != want {
+		t.Errorf("every reverse_proxy must import upstream_resilience: %d imports for %d reverse_proxy blocks", got, want)
+	}
+}

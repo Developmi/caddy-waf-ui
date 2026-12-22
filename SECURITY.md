@@ -4,7 +4,7 @@
 
 | Version | Supported |
 |---|---|
-| 1.4.x (latest: v1.4.8) | ✅ |
+| 1.4.x (latest: v1.4.9) | ✅ |
 | 1.3.x | ❌ |
 | 1.2.x | ❌ |
 | 1.1.x | ❌ |
@@ -64,7 +64,7 @@ Images are signed with Cosign (keyless, GitHub OIDC):
 
 ```bash
 cosign verify \
-  --certificate-identity "https://github.com/Developmi/caddy-waf-ui/.github/workflows/build.yml@refs/heads/main" \
+  --certificate-identity "https://github.com/Developmi/caddy-waf-ui/.github/workflows/build.yml@refs/tags/v<version>" \
   --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
   ghcr.io/developmi/caddy-waf-ui@sha256:<digest>
 ```

@@ -9,9 +9,13 @@
     # Expose the Admin API so the sidecar can trigger the hot-reload
     admin 0.0.0.0:2019
 
+    # Enable Caddy HTTP metrics collection (caddy_http_*), served on the admin
+    # /metrics endpoint. Global option: do not add the site-level directive.
+    metrics
+
     # Email for Let's Encrypt certificates
-    email {$ACME_EMAIL}
-    
+    email {$ACME_EMAIL:}
+
     # Security order - WAF must be first
     order coraza_waf first
     order rate_limit before basicauth
@@ -90,6 +94,49 @@
     }
 }
 
+# Reusable Upstream Resilience Snippet (reverse_proxy)
+# ----------------------------------------------------
+# Prevents a dead or unreachable upstream from hanging client requests until
+# downstream timeouts expire (e.g. 60s). Import inside reverse_proxy blocks.
+#
+# Defaults in Caddy v2.11 without this snippet:
+#   - dial_timeout: 3s (TCP dial)
+#   - response_header_timeout: no timeout (waits indefinitely for headers)
+#   - lb_try_duration: 0 (retries disabled)
+#   - lb_try_interval: 250ms
+#   - lb_retry_match: GET only when connection succeeded and round-trip failed
+#     (dial failures are always retried when lb_try_duration > 0)
+#   - fail_duration: 0 (passive health checks disabled); max_fails: 1
+#
+# Note on response_header_timeout (30s): bounds hung upstream connections well
+# below typical 60s client/LB timeouts without cutting normal slow API calls.
+# Raise or override per route for long-running exports or streaming endpoints.
+# Note on unhealthy_latency: omitted by default to avoid ejecting healthy
+# backends during occasional slow responses; add per route if needed.
+#
+# Kubernetes note: with a single ClusterIP Service upstream, passive health
+# checks mark the entire Service unhealthy rather than an individual pod. For
+# pod-level failover, use a headless Service (clusterIP: None) with:
+#   dynamic a <service>.<namespace>.svc.cluster.local <port> {
+#       refresh 10s # default is 1m; lower for faster endpoint convergence
+#   }
+(upstream_resilience) {
+    # Bounded retries on dial failure or GET round-trip failure (see lb_retry_match
+    # to also retry HEAD, e.g.: lb_retry_match { method GET HEAD }; never retry
+    # non-idempotent methods with bodies such as POST/PUT/DELETE).
+    lb_try_duration 5s
+    lb_try_interval 250ms
+
+    # Passive health checks: eject a failing upstream for 30s on first failure
+    fail_duration 30s
+    max_fails 1
+
+    transport http {
+        dial_timeout 2s
+        response_header_timeout 30s
+    }
+}
+
 # Example 1: Simple static site with WAF
 # ---------------------------------------
 example.com, www.example.com {
@@ -133,6 +180,7 @@ api.example.com {
     respond @sensitive_paths "Forbidden" 403
 
     reverse_proxy example-app:80 {
+        import upstream_resilience
         # Configure trusted proxies explicitly if there is an upstream LB.
         # trusted_proxies static private_ranges
     }
@@ -204,6 +252,7 @@ ws.example.com {
     respond @sensitive_paths "Forbidden" 403
 
     reverse_proxy websocket-backend:8080 {
+        import upstream_resilience
         # WebSocket specific headers
         header_up Connection {>Connection}
         header_up Upgrade {>Upgrade}

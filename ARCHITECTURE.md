@@ -39,7 +39,7 @@
 │  │                                  │                          │
 │  │  :80, :443, :443/udp (public)   │                          │
 │  │  :2019 (admin, Docker-internal) │                          │
-│  │  (healthcheck: pgrep caddy)     │                          │
+│  │  (healthcheck: :2019/metrics)   │                          │
 │  └──────────┬───────────────────────┘                          │
 │             │ Docker network: public_net                        │
 │  ┌──────────▼───────────────────────┐                          │
