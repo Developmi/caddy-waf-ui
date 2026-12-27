@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 
 ---
 
+## [1.4.10] - 2026-12-26
+
+### Changed
+
+* **Base image & upstream stack alignment (`fix(docker)`)**: Bumped runtime and `example-app` base image to `alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e` (retaining `busybox`/`busybox-binsh`/`ssl_client=1.38.0-r13` transitional pin for `CVE-2026-124747`) and default `CADDY_WAF_IMAGE` to `ghcr.io/developmi/caddy-waf:v3.10.0@sha256:23ae701ff04ae23dc69939d4f549c8751ca35fc52a0b2f97915e994b6f1dbab2` across `docker-compose.yml`, `.env.example`, `README.md`, and `.trivyignore.yaml`.
+* **Toolchain refresh (`chore(tools)`)**: Bumped `trivy` (`0.77.0`), `hadolint` (`2.17.0`), `cosign` (`3.1.7`), `syft` (`1.58.0`), `rekor-cli` (`1.6.6`), `yq` (`4.55.1`), `shellcheck` (`0.12.0`), `uv` (`0.14.0`), `golangci-lint` (`2.16.0`), and `go-ftw` (`2.8.0`) in `tools/versions.mk` with verified SHA-256 checksums.
+* **Python dev deps (`chore(deps)`)**: Removed unused `zizmor>=1.26.1` from `pyproject.toml` and `uv.lock` (`zizmor` runs via pinned `tools/bin/zizmor`).
+
+### Fixed
+
+* **Documentation & VEX parity (`docs`, `chore(security)`)**: Updated stale `busybox=1.38.0-r9` impact statement in `vex/caddy-waf-ui-vex.json` to `1.38.0-r13`, clarified `uv` vs `tools/bin/zizmor` in `CONTRIBUTING.md`, and added the missing `[1.4.9]` compare link in `CHANGELOG.md`.
+
+---
+
 ## [1.4.9] - 2026-12-22
 
 ### Changed
@@ -256,6 +270,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 * **Hardened UI Container**: Read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, tmpfs `/tmp`, and OCI labels. Pipeline Trivy scans now include `secret` and `misconfig`.
 * **Authentication & CSRF**: Cookie-session login (HttpOnly, Secure, SameSite=Strict) and HMAC-CSRF double-submit protection on every form. API uses constant-time Bearer token comparison.
 
+[1.4.10]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.9...v1.4.10
+[1.4.9]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.8...v1.4.9
 [1.4.8]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.7...v1.4.8
 [1.4.7]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.6...v1.4.7
 [1.4.6]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.5...v1.4.6

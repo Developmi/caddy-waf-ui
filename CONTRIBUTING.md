@@ -8,7 +8,7 @@ Requirements:
 
 - Go 1.27.x - `go.mod` pins `go 1.27.5` (newer Go auto-downloads the pinned toolchain)
 - Docker (and Docker Compose v2) - for the full stack and image builds
-- [uv](https://docs.astral.sh/uv/) - for Python tooling (yamllint, zizmor)
+- [uv](https://docs.astral.sh/uv/) - for Python tooling (`yamllint`); `zizmor` runs via pinned `tools/bin/zizmor`
 
 ```bash
 # Clone the repository

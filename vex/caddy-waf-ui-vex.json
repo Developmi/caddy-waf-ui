@@ -55,7 +55,7 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "golang:1.27.5-alpine is a compile-time-only builder stage (CGO_ENABLED=0); busybox 1.37.0-r31 is never included in caddy-waf-ui and the runtime image pins busybox=1.38.0-r9, busybox-binsh=1.38.0-r9, and ssl_client=1.38.0-r9.",
+      "impact_statement": "golang:1.27.5-alpine is a compile-time-only builder stage (CGO_ENABLED=0); busybox 1.37.0-r31 is never included in caddy-waf-ui and the runtime image pins busybox=1.38.0-r13, busybox-binsh=1.38.0-r13, and ssl_client=1.38.0-r13.",
       "timestamp": "2026-12-03T02:57:18.237426821Z"
     }
   ],
