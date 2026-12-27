@@ -1,6 +1,6 @@
 [project]
 name = "caddy-waf-ui"
-version = "1.4.9"
+version = "1.4.10"
 description = "Sidecar management UI for caddy-waf: WAF mode, CRS exclusions, IP rules and rollback."
 readme = "README.md"
 requires-python = ">=3.14"
@@ -9,5 +9,4 @@ dependencies = []
 [dependency-groups]
 dev = [
     "yamllint>=1.38.0",
-    "zizmor>=1.26.1",
 ]
