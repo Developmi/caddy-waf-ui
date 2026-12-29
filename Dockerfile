@@ -1,7 +1,7 @@
 # Stage 1: Build (builder)
 # Exact toolchain and digest pin: go.mod declares go 1.27.5 (GOTOOLCHAIN=auto
 # does not download versions on each build - reproducibility, no float).
-FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS builder
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder
 
 # Enable Go modules and configure the working directory
 ENV GO111MODULE=on
