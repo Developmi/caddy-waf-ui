@@ -487,6 +487,8 @@ func NewPagesMux() *http.ServeMux {
 	mux.HandleFunc("POST /sites/{domain}/mode", HandleFormSetMode)
 	mux.HandleFunc("POST /sites/{domain}/exclusions", HandleFormAddExclusion)
 	mux.HandleFunc("POST /sites/{domain}/iprules", HandleFormAddIPRule)
+	mux.HandleFunc("POST /sites/{domain}/exclusions/delete", HandleFormDeleteExclusion)
+	mux.HandleFunc("POST /sites/{domain}/iprules/delete", HandleFormDeleteIPRule)
 	mux.HandleFunc("POST /sites/{domain}/rollback", HandleFormRollback)
 	mux.HandleFunc("POST /logout", HandleLogout)
 	return mux

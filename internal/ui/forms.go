@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 
 	"github.com/developmi/caddy-waf-ui/internal/auth"
 	"github.com/developmi/caddy-waf-ui/internal/domain"
@@ -127,6 +128,54 @@ func HandleFormAddIPRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := service.UpdateIPRules(domainName, current, r.RemoteAddr); err != nil {
+		redirectAfterError(w, r, err)
+		return
+	}
+	redirectAfterForm(w, r, "success")
+}
+
+// HandleFormDeleteExclusion removes one exclusion (type, value, param).
+func HandleFormDeleteExclusion(w http.ResponseWriter, r *http.Request) {
+	domainName := r.PathValue("domain")
+	target := waf.Exclusion{Type: waf.ExclusionType(r.FormValue("type")), Value: r.FormValue("value"), Param: r.FormValue("param")}
+
+	current, err := readExclusions(domainName)
+	if err != nil {
+		redirectAfterError(w, r, err)
+		return
+	}
+	kept := slices.DeleteFunc(slices.Clone(current), func(e waf.Exclusion) bool { return e == target })
+	if len(kept) == len(current) {
+		redirectAfterError(w, r, errors.New("that exclusion is not active"))
+		return
+	}
+	if err := service.UpdateExclusions(domainName, kept, r.RemoteAddr); err != nil {
+		redirectAfterError(w, r, err)
+		return
+	}
+	redirectAfterForm(w, r, "success")
+}
+
+// HandleFormDeleteIPRule removes one address from the DENY or ALLOW list.
+func HandleFormDeleteIPRule(w http.ResponseWriter, r *http.Request) {
+	domainName := r.PathValue("domain")
+	cidr := r.FormValue("cidr")
+
+	current, err := readIPRules(domainName)
+	if err != nil {
+		redirectAfterError(w, r, err)
+		return
+	}
+	list := &current.Denylist
+	if r.FormValue("action") == "ALLOW" {
+		list = &current.Allowlist
+	}
+	if !slices.Contains(*list, cidr) {
+		redirectAfterError(w, r, errors.New("that address is not in the list"))
+		return
+	}
+	*list = slices.DeleteFunc(*list, func(e string) bool { return e == cidr })
 	if err := service.UpdateIPRules(domainName, current, r.RemoteAddr); err != nil {
 		redirectAfterError(w, r, err)
 		return

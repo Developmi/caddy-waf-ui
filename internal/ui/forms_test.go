@@ -417,3 +417,41 @@ func TestHandleFormAddIPRuleFirstAllowNeedsConfirmation(t *testing.T) {
 		t.Errorf("adding to an existing allowlist needs no confirmation, got %q", rec.Header().Get("Location"))
 	}
 }
+
+// A rule added from the UI can be removed from it: exactly that one.
+func TestHandleFormDeleteRules(t *testing.T) {
+	setupUIEnv(t)
+	mux := NewPagesMux()
+	dir := os.Getenv("CADDY_UI_MANAGED_DIR")
+	post := func(path string, form url.Values, want string) {
+		t.Helper()
+		if rec := formPost(t, mux, path, form); !strings.Contains(rec.Header().Get("Location"), "flash="+want) {
+			t.Fatalf("%s %v: expected %s, got %q", path, form, want, rec.Header().Get("Location"))
+		}
+	}
+	read := func(name string) string {
+		t.Helper()
+		content, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(content)
+	}
+
+	rules := "/sites/example.com/iprules"
+	post(rules, url.Values{"cidr": {"203.0.113.7"}, "action": {"DENY"}}, "success")
+	post(rules, url.Values{"cidr": {"203.0.113.8"}, "action": {"DENY"}}, "success")
+	post(rules+"/delete", url.Values{"cidr": {"203.0.113.7/32"}, "action": {"DENY"}}, "success")
+	if got := read("ip-rules-example_com.conf"); strings.Contains(got, "203.0.113.7/32") || !strings.Contains(got, "203.0.113.8/32") {
+		t.Errorf("wrong rule removed:\n%s", got)
+	}
+	post(rules+"/delete", url.Values{"cidr": {"192.0.2.1/32"}, "action": {"DENY"}}, "error")
+
+	exclusions := "/sites/example.com/exclusions"
+	post(exclusions, url.Values{"ruleId": {"942100"}}, "success")
+	post(exclusions, url.Values{"ruleId": {"942100"}, "param": {"q"}}, "success")
+	post(exclusions+"/delete", url.Values{"type": {"id"}, "value": {"942100"}}, "success")
+	if got := read("exclusions-example_com.conf"); strings.Contains(got, "SecRuleRemoveById 942100") || !strings.Contains(got, `SecRuleUpdateTargetById 942100 "!ARGS:q"`) {
+		t.Errorf("wrong exclusion removed:\n%s", got)
+	}
+}

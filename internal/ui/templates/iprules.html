@@ -70,6 +70,14 @@
           {{ range .ActiveIPRules.Denylist }}
             <div class="rule-chip">
               <strong class="u-mono u-text-danger">{{ . }}</strong>
+              <form method="POST" action="/sites/{{ $.CurrentSite.Domain }}/iprules/delete" class="m-0 u-inline-block" data-confirm="Remove {{ . }} from the denylist?">
+                <input type="hidden" name="csrf" value="{{ $.CSRF }}">
+                <input type="hidden" name="domain" value="{{ $.CurrentSite.Domain }}">
+                <input type="hidden" name="tab" value="iprules">
+                <input type="hidden" name="action" value="DENY">
+                <input type="hidden" name="cidr" value="{{ . }}">
+                <button type="submit" class="secondary outline btn-mini">Remove</button>
+              </form>
             </div>
           {{ end }}
         </div>
@@ -83,6 +91,14 @@
           {{ range .ActiveIPRules.Allowlist }}
             <div class="rule-chip">
               <strong class="u-mono u-text-ok">{{ . }}</strong>
+              <form method="POST" action="/sites/{{ $.CurrentSite.Domain }}/iprules/delete" class="m-0 u-inline-block" data-confirm="Remove {{ . }} from the allowlist?">
+                <input type="hidden" name="csrf" value="{{ $.CSRF }}">
+                <input type="hidden" name="domain" value="{{ $.CurrentSite.Domain }}">
+                <input type="hidden" name="tab" value="iprules">
+                <input type="hidden" name="action" value="ALLOW">
+                <input type="hidden" name="cidr" value="{{ . }}">
+                <button type="submit" class="secondary outline btn-mini">Remove</button>
+              </form>
             </div>
           {{ end }}
         </div>
