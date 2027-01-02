@@ -211,6 +211,9 @@ test-coverage: ## Run tests with race and statement coverage report
 test-integration: ## Run integration tests with race detector
 	@go test -race ./tests/integration/...
 
+test-e2e: ## Run end-to-end tests against a real caddy-waf container (needs Docker)
+	@go test -tags e2e -count=1 ./tests/e2e/...
+
 test-pkg: ## Run tests for a specific package: make test-pkg PKG=internal/logs
 	@if [ -z "$(PKG)" ]; then echo "Usage: make test-pkg PKG=<package-path>"; exit 1; fi
 	@go test -race -cover ./$(PKG)/...
