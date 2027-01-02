@@ -286,7 +286,22 @@ func Rollback(domainName, backupID, remoteIP string) error {
 			logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "restore error: "+err.Error())
 			return fmt.Errorf("error restoring snapshot: %w", err)
 		}
+		if fileType == files.FileTypeIPRules {
+			if err := migrateIPRules(confPath); err != nil {
+				logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "migrate error: "+err.Error())
+				return fmt.Errorf("error migrating snapshot: %w", err)
+			}
+		}
 		return nil
 	}
 	return runChain(domainName, remoteIP, opts)
+}
+
+// migrateIPRules upgrades a restored pre-v1.5.0 ip-rules overlay in place.
+func migrateIPRules(path string) error {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return files.AtomicWrite(path, iprules.Migrate(content))
 }

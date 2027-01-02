@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -24,6 +25,17 @@ func redirectAfterForm(w http.ResponseWriter, r *http.Request, flash string) {
 	}
 	q.Set("flash", flash)
 	http.Redirect(w, r, "/?"+q.Encode(), http.StatusSeeOther)
+}
+
+// redirectAfterError is the failed PRG: the reason travels in a one-shot
+// cookie, never in the URL, so nobody can craft a link that injects a message.
+func redirectAfterError(w http.ResponseWriter, r *http.Request, err error) {
+	detail := err.Error()
+	if len(detail) > maxFlashDetail {
+		detail = detail[:maxFlashDetail]
+	}
+	setOneShotCookie(w, flashDetailCookie, url.QueryEscape(detail))
+	redirectAfterForm(w, r, "error")
 }
 
 // HandleLogin processes POST /login (public route): it validates the token
@@ -56,7 +68,7 @@ func HandleFormSetMode(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain")
 	mode := domain.WAFMode(r.FormValue("mode"))
 	if err := service.UpdateWAFMode(domainName, mode, r.RemoteAddr); err != nil {
-		redirectAfterForm(w, r, "error")
+		redirectAfterError(w, r, err)
 		return
 	}
 	redirectAfterForm(w, r, "success")
@@ -82,7 +94,7 @@ func HandleFormAddExclusion(w http.ResponseWriter, r *http.Request) {
 	merged := append(current, exclusion)
 
 	if err := service.UpdateExclusions(domainName, merged, r.RemoteAddr); err != nil {
-		redirectAfterForm(w, r, "error")
+		redirectAfterError(w, r, err)
 		return
 	}
 	redirectAfterForm(w, r, "success")
@@ -105,6 +117,10 @@ func HandleFormAddIPRule(w http.ResponseWriter, r *http.Request) {
 	case "DENY":
 		current.Denylist = append(current.Denylist, cidr)
 	case "ALLOW":
+		if len(current.Allowlist) == 0 && r.FormValue("confirmAllowlist") != "yes" {
+			redirectAfterError(w, r, errors.New("the first allowlist entry blocks every other address: tick the confirmation to apply it"))
+			return
+		}
 		current.Allowlist = append(current.Allowlist, cidr)
 	default:
 		redirectAfterForm(w, r, "error")
@@ -112,7 +128,7 @@ func HandleFormAddIPRule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := service.UpdateIPRules(domainName, current, r.RemoteAddr); err != nil {
-		redirectAfterForm(w, r, "error")
+		redirectAfterError(w, r, err)
 		return
 	}
 	redirectAfterForm(w, r, "success")
@@ -128,7 +144,7 @@ func HandleFormRollback(w http.ResponseWriter, r *http.Request) {
 	backupID := r.FormValue("snapId")
 
 	if err := service.Rollback(domainName, backupID, r.RemoteAddr); err != nil {
-		redirectAfterForm(w, r, "error")
+		redirectAfterError(w, r, err)
 		return
 	}
 	redirectAfterForm(w, r, "success")

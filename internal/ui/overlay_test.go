@@ -134,3 +134,17 @@ func TestReadExclusionsRoundTripFromDisk(t *testing.T) {
 		t.Errorf("expected the exclusion 942100, got %+v", got)
 	}
 }
+
+func TestParseIPRulesOverlayReadsCurrentAndLegacyMatchers(t *testing.T) {
+	for _, matcher := range []string{"client_ip", "remote_ip"} {
+		content := "@ip_deny_x {\n    " + matcher + " 203.0.113.7/32\n}\n@ip_allow_x {\n    not " + matcher + " 198.51.100.1/32\n}\n"
+		rules, err := parseIPRulesOverlay([]byte(content))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rules.Denylist) != 1 || rules.Denylist[0] != "203.0.113.7/32" ||
+			len(rules.Allowlist) != 1 || rules.Allowlist[0] != "198.51.100.1/32" {
+			t.Errorf("%s: got %+v", matcher, rules)
+		}
+	}
+}

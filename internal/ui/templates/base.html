@@ -45,7 +45,7 @@
     {{ if .Flash }}
       {{ if eq .FlashType "error" }}
         <div class="toast-notice toast-notice--error" role="alert" aria-live="assertive">
-          <span>⚠️ {{ .Flash }}</span>
+          <span>⚠️ {{ .Flash }}{{ if .FlashDetail }} <code>{{ .FlashDetail }}</code>{{ end }}</span>
           <button type="button" class="toast-dismiss" aria-label="Dismiss notification" data-dismiss-toast>✕</button>
         </div>
       {{ else }}

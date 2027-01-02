@@ -386,3 +386,34 @@ func TestHandleFormRollbackInvalidSnapshotFlashError(t *testing.T) {
 		t.Errorf("an invalid snapshot must not mutate the overlay: %q", overlay)
 	}
 }
+
+// A first allowlist entry blocks every other address, so it needs an explicit
+// confirmation; the reason for a refusal must reach the operator.
+func TestHandleFormAddIPRuleFirstAllowNeedsConfirmation(t *testing.T) {
+	setupUIEnv(t)
+	mux := NewPagesMux()
+	path := "/sites/example.com/iprules"
+	overlay := filepath.Join(os.Getenv("CADDY_UI_MANAGED_DIR"), "ip-rules-example_com.conf")
+	form := url.Values{"cidr": {"198.51.100.1"}, "action": {"ALLOW"}}
+
+	rec := formPost(t, mux, path, form)
+	if !strings.Contains(rec.Header().Get("Location"), "flash=error") {
+		t.Fatalf("expected flash=error, got %q", rec.Header().Get("Location"))
+	}
+	if !strings.Contains(rec.Header().Get("Set-Cookie"), flashDetailCookie+"=") {
+		t.Errorf("the refusal reason must be carried to the page: %q", rec.Header().Get("Set-Cookie"))
+	}
+	if _, err := os.Stat(overlay); !os.IsNotExist(err) {
+		t.Fatalf("an unconfirmed allowlist must not write anything")
+	}
+
+	form.Set("confirmAllowlist", "yes")
+	if rec := formPost(t, mux, path, form); !strings.Contains(rec.Header().Get("Location"), "flash=success") {
+		t.Fatalf("confirmed: expected success, got %q", rec.Header().Get("Location"))
+	}
+
+	second := url.Values{"cidr": {"198.51.100.2"}, "action": {"ALLOW"}}
+	if rec := formPost(t, mux, path, second); !strings.Contains(rec.Header().Get("Location"), "flash=success") {
+		t.Errorf("adding to an existing allowlist needs no confirmation, got %q", rec.Header().Get("Location"))
+	}
+}

@@ -24,8 +24,8 @@ var (
 	exclusionTagLine   = regexp.MustCompile(`^SecRuleRemoveByTag\s+"([A-Za-z0-9_-]+)"$`)
 	exclusionTargetID  = regexp.MustCompile(`^SecRule ARGS:([A-Za-z0-9_-]+)\s+"@unconditionalMatch"\s+"id:\d+,phase:2,pass,nolog,ctl:ruleRemoveById=(\d+)"$`)
 	exclusionTargetTag = regexp.MustCompile(`^SecRule ARGS:([A-Za-z0-9_-]+)\s+"@unconditionalMatch"\s+"id:\d+,phase:2,pass,nolog,ctl:ruleRemoveByTag=([A-Za-z0-9_-]+)"$`)
-	ipRulesDenyLine    = regexp.MustCompile(`^\s*remote_ip\s+(.+)$`)
-	ipRulesAllowLine   = regexp.MustCompile(`^\s*not remote_ip\s+(.+)$`)
+	ipRulesDenyLine    = regexp.MustCompile(`^\s*(?:client|remote)_ip\s+(.+)$`)
+	ipRulesAllowLine   = regexp.MustCompile(`^\s*not (?:client|remote)_ip\s+(.+)$`)
 )
 
 // parseExclusionsOverlay extracts the exclusions of the generated overlay.
@@ -54,9 +54,9 @@ func parseExclusionsOverlay(content []byte) ([]waf.Exclusion, error) {
 }
 
 // parseIPRulesOverlay extracts the allow/deny lists of the generated
-// overlay. "not remote_ip ..." (allowlist) does not collide with "remote_ip
+// overlay. "not client_ip ..." (allowlist) does not collide with "client_ip
 // ..." (denylist) because the "not " prefix prevents the match of the first
-// pattern.
+// pattern. remote_ip is read from overlays written before v1.5.0.
 func parseIPRulesOverlay(content []byte) (iprules.IPRules, error) {
 	var rules iprules.IPRules
 	for _, line := range strings.Split(string(content), "\n") {

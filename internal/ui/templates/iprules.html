@@ -6,7 +6,7 @@
     <div>
       <h1 class="banner-title banner-title-base">🔑 IP Access Rules (Denylist / Allowlist)</h1>
       <p class="banner-sub">
-        Configures <code>SecRule REMOTE_ADDR "@ipMatch ..."</code> directives for domain access control.
+        Matches the visitor address (<code>client_ip</code>, resolved through the trusted proxies of the base Caddyfile). Blocked requests get <code>401</code>.
       </p>
     </div>
 
@@ -42,10 +42,16 @@
         <label>
           Action:
           <select name="action">
-            <option value="DENY" selected>DENY (403 Forbidden)</option>
-            <option value="ALLOW">ALLOW (Bypass Phase 1 checks)</option>
+            <option value="DENY" selected>DENY (block this address)</option>
+            <option value="ALLOW">ALLOW (block every address not listed)</option>
           </select>
         </label>
+        {{ if not .ActiveIPRules.Allowlist }}
+        <label>
+          <input type="checkbox" name="confirmAllowlist" value="yes">
+          I understand that the first ALLOW entry blocks every other address, including my visitors.
+        </label>
+        {{ end }}
         <button type="submit">Save IP Access Directive</button>
       </form>
     </div>

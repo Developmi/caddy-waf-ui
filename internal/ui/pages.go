@@ -57,6 +57,7 @@ type pageData struct {
 	ActiveTab        string
 	Flash            string
 	FlashType        string
+	FlashDetail      string
 	CSRF             string
 	Sites            []*domain.Site
 	CurrentSite      *domain.Site
@@ -90,7 +91,7 @@ func flashMessage(key string) string {
 	case "success":
 		return "Configuration updated successfully."
 	case "error":
-		return "The configuration could not be applied. Check the service logs for details."
+		return "The configuration could not be applied."
 	case "invalid_login":
 		return "Invalid access token."
 	case "logged_out":
@@ -114,14 +115,23 @@ func flashType(key string) string {
 // flashCookie carries the flash between the consuming redirect (one-shot) and
 // the page render: the URL stays clean and a refresh does not re-show the old
 // toast. The cookie is ephemeral (60s), HttpOnly + SameSite=Lax.
-const flashCookieName = "ui_flash"
+const (
+	flashCookieName   = "ui_flash"
+	flashDetailCookie = "ui_flash_detail"
+	// maxFlashDetail keeps the escaped reason under the 4 KiB cookie limit.
+	maxFlashDetail = 1000
+)
 
 // setFlashCookie sets the ephemeral flash cookie for the consuming hop (same
 // flag convention as the session cookie: HttpOnly + Secure).
 func setFlashCookie(w http.ResponseWriter, key string) {
+	setOneShotCookie(w, flashCookieName, key)
+}
+
+func setOneShotCookie(w http.ResponseWriter, name, value string) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     flashCookieName,
-		Value:    key,
+		Name:     name,
+		Value:    value,
 		Path:     "/",
 		MaxAge:   60,
 		HttpOnly: true,
@@ -133,12 +143,16 @@ func setFlashCookie(w http.ResponseWriter, key string) {
 // takeFlashCookie reads the flash cookie and deletes it (one-shot: it is
 // consumed on the first render; a later refresh does not re-show it).
 func takeFlashCookie(w http.ResponseWriter, r *http.Request) (string, bool) {
-	cookie, err := r.Cookie(flashCookieName)
+	return takeOneShotCookie(w, r, flashCookieName)
+}
+
+func takeOneShotCookie(w http.ResponseWriter, r *http.Request, name string) (string, bool) {
+	cookie, err := r.Cookie(name)
 	if err != nil {
 		return "", false
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     flashCookieName,
+		Name:     name,
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,
@@ -384,6 +398,11 @@ func HandleIndex(w http.ResponseWriter, r *http.Request) {
 	if key, ok := takeFlashCookie(w, r); ok {
 		data.Flash = flashMessage(key)
 		data.FlashType = flashType(key)
+	}
+	if escaped, ok := takeOneShotCookie(w, r, flashDetailCookie); ok {
+		if detail, err := url.QueryUnescape(escaped); err == nil {
+			data.FlashDetail = detail
+		}
 	}
 	if err := executePage(w, tab, data); err != nil {
 		slog.Error("error rendering page", "tab", tab, "error", err)

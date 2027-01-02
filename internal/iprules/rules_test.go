@@ -27,7 +27,7 @@ func TestGenerateSnippet(t *testing.T) {
 			},
 			wantErr: false,
 			fragments: []string{
-				"remote_ip 10.0.0.0/8",
+				"client_ip 10.0.0.0/8",
 			},
 		},
 		{
@@ -37,7 +37,7 @@ func TestGenerateSnippet(t *testing.T) {
 			},
 			wantErr: false,
 			fragments: []string{
-				"remote_ip 1.2.3.4/32",
+				"client_ip 1.2.3.4/32",
 			},
 		},
 		{
@@ -47,7 +47,7 @@ func TestGenerateSnippet(t *testing.T) {
 			},
 			wantErr: false,
 			fragments: []string{
-				"remote_ip ::1/128",
+				"client_ip ::1/128",
 			},
 		},
 		{
@@ -78,7 +78,7 @@ func TestGenerateSnippet(t *testing.T) {
 			},
 			wantErr: false,
 			fragments: []string{
-				"remote_ip 203.0.113.5/32",
+				"client_ip 203.0.113.5/32",
 			},
 		},
 		{
@@ -157,10 +157,58 @@ func TestGenerateSnippetBothAllowAndDeny(t *testing.T) {
 		t.Fatalf("GenerateSnippet failed: %v", err)
 	}
 	content := string(snippet)
-	if !strings.Contains(content, "remote_ip 198.51.100.1/32") {
+	if !strings.Contains(content, "client_ip 198.51.100.1/32") {
 		t.Errorf("missing denylist rule in snippet: %s", content)
 	}
-	if !strings.Contains(content, "remote_ip 192.0.2.1/32") {
+	if !strings.Contains(content, "client_ip 192.0.2.1/32") {
 		t.Errorf("missing allowlist rule in snippet: %s", content)
+	}
+}
+
+func TestGenerateSnippetMatchesVisitorAndBlocksBeforeHandle(t *testing.T) {
+	site := &domain.Site{Domain: "api.example.com"}
+	out, err := iprules.GenerateSnippet(site, iprules.IPRules{
+		Denylist:  []string{"203.0.113.7"},
+		Allowlist: []string{"198.51.100.0/24"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := string(out)
+	for _, want := range []string{
+		"client_ip 203.0.113.7/32",
+		"redir @ip_deny_api_example_com /blocked 401",
+		"not client_ip 198.51.100.0/24",
+		"redir @ip_allow_api_example_com /blocked 401",
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("missing %q in:\n%s", want, content)
+		}
+	}
+	// "handle" is ordered before "abort": an abort never runs on such sites.
+	if strings.Contains(content, "abort") || strings.Contains(content, "remote_ip") {
+		t.Errorf("legacy matcher or abort directive in:\n%s", content)
+	}
+}
+
+func TestValidateIPRulesRejectsDenyEverybody(t *testing.T) {
+	for _, entry := range []string{"0.0.0.0/0", "::/0", "203.0.113.7/0"} {
+		if err := iprules.ValidateIPRules(iprules.IPRules{Denylist: []string{entry}}); err == nil {
+			t.Errorf("denylist %q must be rejected: it locks everybody out", entry)
+		}
+		if err := iprules.ValidateIPRules(iprules.IPRules{Allowlist: []string{entry}}); err != nil {
+			t.Errorf("allowlist %q blocks nobody, got %v", entry, err)
+		}
+	}
+}
+
+func TestMigrateLegacyOverlay(t *testing.T) {
+	legacy := "@ip_deny_x {\n    remote_ip 203.0.113.7/32\n}\nabort @ip_deny_x\n@ip_allow_x {\n    not remote_ip 198.51.100.1/32\n}\nabort @ip_allow_x\n"
+	want := "@ip_deny_x {\n    client_ip 203.0.113.7/32\n}\nredir @ip_deny_x /blocked 401\n@ip_allow_x {\n    not client_ip 198.51.100.1/32\n}\nredir @ip_allow_x /blocked 401\n"
+	if got := string(iprules.Migrate([]byte(legacy))); got != want {
+		t.Errorf("Migrate:\n%s\nwant:\n%s", got, want)
+	}
+	if got := string(iprules.Migrate([]byte(want))); got != want {
+		t.Errorf("Migrate must be idempotent, got:\n%s", got)
 	}
 }

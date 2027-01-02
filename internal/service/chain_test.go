@@ -1010,3 +1010,29 @@ func TestConcurrentChainMutations(t *testing.T) {
 		t.Errorf("expected %d reloads, got %d", goroutines, env.admin.calls)
 	}
 }
+
+// A snapshot taken before the client_ip change must not bring back rules that
+// match the proxy address and never run behind "handle".
+func TestRollbackMigratesLegacyIPRules(t *testing.T) {
+	env := setupChainEnv(t, false)
+	dir := filepath.Join(env.backupDir, "example_com")
+	if err := os.MkdirAll(dir, 0750); err != nil {
+		t.Fatal(err)
+	}
+	const id = "2026-01-01T00-00-00Z.ip-rules.conf"
+	legacy := "# domain: example.com | updated: 2026-01-01T00:00:00Z\n@ip_deny_example_com {\n    remote_ip 203.0.113.7/32\n}\nabort @ip_deny_example_com\n"
+	if err := os.WriteFile(filepath.Join(dir, id), []byte(legacy), 0640); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := service.Rollback("example.com", id, "127.0.0.1"); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(env.managedDir, "ip-rules-example_com.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "client_ip 203.0.113.7/32") || strings.Contains(string(got), "abort") {
+		t.Errorf("restored overlay was not migrated:\n%s", got)
+	}
+}
