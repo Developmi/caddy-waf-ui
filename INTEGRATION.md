@@ -92,11 +92,12 @@ writes the log as uid 1337, so the contract depends on file/directory modes set
 by the sibling image:
 
 - **`ghcr.io/developmi/caddy-waf:v3.10.0` ships the log `0600`**, owned by
-  1337: a fresh volume inherits it and the UI shows no detections.
-- **Required**: the audit log must be `0644` (and `/data/logs` at least
-  `0755`). The compose file does it with the one-shot `audit-log-init`
-  service, as the file's owner, before Caddy starts. Deployments that manage
-  their own volumes must do the same.
+  `1337:1337`: a fresh volume inherits it and the UI shows no detections.
+- **Required**: the log holds request data (addresses, cookies, tokens), so
+  give access to Caddy's group only: mode `0640`, `/data/logs` traversable,
+  and the UI container in group `1337` (`group_add`). The compose file sets the
+  mode with the one-shot `audit-log-init` service, as the file's owner, before
+  Caddy starts. Deployments that manage their own volumes must do the same.
 
 ### Optional improvement (caddy-waf image)
 

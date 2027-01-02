@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -34,14 +35,19 @@ func TestComposeExampleAppAnswers(t *testing.T) {
 	}
 }
 
-// The caddy-waf image ships its audit log owner-only; the UI runs as another
-// user and reads it through the same volume.
-func TestComposeAuditLogIsReadableByTheUI(t *testing.T) {
+// The caddy-waf image ships its audit log owner-only and the UI runs as
+// another user. The log holds request data, so only Caddy's group may read it.
+func TestComposeAuditLogIsReadableByTheUIAlone(t *testing.T) {
 	compose := []string{"compose", "-p", "caddy-waf-ui-e2e-audit", "-f", "../../docker-compose.yml"}
 	args := func(more ...string) []string { return append(append([]string{}, compose...), more...) }
-	t.Cleanup(func() { docker(t, args("down", "-v", "--remove-orphans")...) })
+	t.Cleanup(func() { docker(t, args("down", "-v", "--rmi", "local", "--remove-orphans")...) })
+	const log = "/data/logs/coraza-audit.log"
 
 	docker(t, args("run", "--rm", "--no-deps", "audit-log-init")...)
-	docker(t, args("run", "--rm", "--no-deps", "--user", "1000:1000", "--entrypoint", "cat",
-		"audit-log-init", "/data/logs/coraza-audit.log")...)
+	docker(t, args("run", "--rm", "--no-deps", "--build", "--entrypoint", "cat", "caddy-waf-ui", log)...)
+
+	other := args("run", "--rm", "--no-deps", "--user", "65534:65534", "--entrypoint", "cat", "audit-log-init", log)
+	if out, err := exec.Command("docker", other...).CombinedOutput(); err == nil {
+		t.Errorf("any user can read the audit log:\n%s", out)
+	}
 }

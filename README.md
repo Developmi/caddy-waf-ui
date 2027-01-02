@@ -136,7 +136,7 @@ The UI refuses to change a site whose overlay the Caddyfile does not import, ins
 }
 ```
 
-The UI reads the Coraza audit log as another user, and the `caddy-waf` image ships it owner-only: copy the `audit-log-init` service of [`docker-compose.yml`](./docker-compose.yml) too.
+The UI reads the Coraza audit log as another user, and the `caddy-waf` image ships it owner-only: copy the `audit-log-init` service of [`docker-compose.yml`](./docker-compose.yml) too, which makes it `0640` for Caddy's group, and keep the `group_add` below.
 
 ### 2. Provide runtime variables (without hard dependency on .env)
 
@@ -163,6 +163,8 @@ export CADDY_ADMIN_URL="http://caddy-waf:2019"
     # from source stays the dev path (same as this repo's docker-compose.yml).
     build: .
     container_name: caddy-waf-ui
+    group_add:
+      - "1337" # Caddy's group, to read the audit log
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"

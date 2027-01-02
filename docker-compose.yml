@@ -61,14 +61,15 @@ services:
       - caddy-network
 
   # The caddy-waf image ships its audit log owner-only (0600) and the UI runs
-  # as another user: this makes it readable, as its owner, before Caddy starts.
+  # as another user: this lets Caddy's group read it (the log holds request
+  # data, so nobody else), as its owner, before Caddy starts.
   audit-log-init:
     image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.10.0@sha256:23ae701ff04ae23dc69939d4f549c8751ca35fc52a0b2f97915e994b6f1dbab2}
     container_name: audit-log-init
     restart: "no"
     read_only: true
     network_mode: none
-    entrypoint: ["sh", "-c", "touch /data/logs/coraza-audit.log && chmod 0644 /data/logs/coraza-audit.log"]
+    entrypoint: ["sh", "-c", "touch /data/logs/coraza-audit.log && chmod 0640 /data/logs/coraza-audit.log"]
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -145,6 +146,9 @@ services:
     build: .
     container_name: caddy-waf-ui
     user: "1000:1000"
+    # Caddy's group, only to read the audit log.
+    group_add:
+      - "1337"
     restart: unless-stopped
     read_only: true
     security_opt:

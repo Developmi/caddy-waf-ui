@@ -13,7 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 * A site whose overlay the Caddyfile does not import is now refused.
 * The first allowlist entry through the API needs `"confirm_allowlist": true`.
 * Signing out ends every browser session; sessions also end after 15 minutes without requests, and on restart.
-* Add the `audit-log-init` service to stacks that share `caddy_data` with the UI.
+* Stacks that share `caddy_data` with the UI need the `audit-log-init` service and `group_add: ["1337"]` on the UI.
 * Behind a proxy, set `trusted_proxies` so IP rules see the visitor.
 
 ### Added
