@@ -52,7 +52,7 @@ func setupUIEnv(t *testing.T) *http.ServeMux {
 	t.Setenv("CADDY_UI_BACKUP_DIR", backupDir)
 
 	caddyfile := filepath.Join(tmp, "Caddyfile")
-	if err := os.WriteFile(caddyfile, []byte("example.com {\n}\n"), 0600); err != nil {
+	if err := os.WriteFile(caddyfile, []byte("example.com {\n\timport /etc/caddy/ui-managed/ip-rules-example_com.conf\n\timport /etc/caddy/ui-managed/waf-example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-api_example_com.conf\n\timport /etc/caddy/ui-managed/waf-api_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-test_com.conf\n\timport /etc/caddy/ui-managed/waf-test_com.conf\n}\n"), 0600); err != nil {
 		t.Fatalf("failed to write test Caddyfile: %v", err)
 	}
 	t.Setenv("CADDY_UI_CADDYFILE", caddyfile)

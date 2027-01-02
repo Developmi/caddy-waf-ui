@@ -97,6 +97,11 @@ func runChain(domainName, remoteIP string, opts chainOpts) error {
 	chainMu.Lock()
 	defer chainMu.Unlock()
 
+	if err := requireImport(domainName, opts.fileType); err != nil {
+		logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, err.Error())
+		return err
+	}
+
 	previous, existed, err := readPreviousState(opts.confPath)
 	if err != nil {
 		logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "read error: "+err.Error())

@@ -239,7 +239,7 @@ func TestIPRulesUseTheVisitorAddress(t *testing.T) {
 		"Connection", "Upgrade", "Upgrade", "websocket", "Sec-WebSocket-Version", "13", "Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ=="))
 	s.expect("untrusted source forging the header", 200, s.status(s.direct, "direct.test", "", "CF-Connecting-IP", blocked))
 
-	s.set("example.com", "iprules", `{"denylist":[],"allowlist":["`+visitor+`/32"]}`)
+	s.set("example.com", "iprules", `{"denylist":[],"allowlist":["`+visitor+`/32"],"confirm_allowlist":true}`)
 	s.expect("allowlisted", 200, from("CF-Connecting-IP", visitor))
 	s.expect("not allowlisted", 401, from("CF-Connecting-IP", blocked))
 }

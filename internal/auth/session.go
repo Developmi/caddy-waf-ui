@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/developmi/caddy-waf-ui/internal/config"
@@ -27,11 +28,23 @@ const csrfContext = "csrf"
 // now is replaced by tests.
 var now = time.Now
 
+// generation is part of every session signature: logging out moves it, which
+// ends the sessions issued before, captured copies included.
+// It starts at the process start time, so a restart does not revive them.
+var generation atomic.Uint64
+
+func init() { generation.Store(uint64(time.Now().UnixNano())) }
+
+// sessionMessage is what a session MAC signs.
+func sessionMessage(expiry string) string {
+	return "session." + strconv.FormatUint(generation.Load(), 10) + "." + expiry
+}
+
 // NewSessionValue returns a session cookie value valid for the configured
 // inactivity timeout: "<unix expiry>.<HMAC-SHA256(token, expiry)>".
 func NewSessionValue() string {
 	expiry := strconv.FormatInt(now().Add(config.SessionTimeout()).Unix(), 10)
-	return expiry + "." + sign("session."+expiry)
+	return expiry + "." + sign(sessionMessage(expiry))
 }
 
 // sign returns the hex HMAC-SHA256 of message keyed by the access token.
@@ -43,7 +56,7 @@ func sign(message string) string {
 
 func validSessionValue(value string) bool {
 	expiry, mac, _ := strings.Cut(value, ".")
-	if tokenFromEnv() == "" || !hmac.Equal([]byte(mac), []byte(sign("session."+expiry))) {
+	if tokenFromEnv() == "" || !hmac.Equal([]byte(mac), []byte(sign(sessionMessage(expiry)))) {
 		return false
 	}
 	seconds, err := strconv.ParseInt(expiry, 10, 64)
@@ -113,8 +126,9 @@ func Login(w http.ResponseWriter, provided string) bool {
 	return true
 }
 
-// Logout invalidates the client's session cookie (immediate expiration).
+// Logout ends every session and expires the client's cookie.
 func Logout(w http.ResponseWriter) {
+	generation.Add(1)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    "",
@@ -174,7 +188,7 @@ func CSRF(next http.Handler) http.Handler {
 			return
 		}
 		_ = r.ParseForm()
-		provided := r.FormValue("csrf")
+		provided := r.PostFormValue("csrf")
 		if provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) != 1 {
 			w.WriteHeader(http.StatusForbidden)
 			return

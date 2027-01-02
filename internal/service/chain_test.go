@@ -40,10 +40,10 @@ func (s *adminStub) handler(t *testing.T) http.Handler {
 			_, _ = w.Write([]byte(`{"srv0":{"routes":[{"match":[{"host":["example.com"]}]}]}}`))
 			return
 		}
-		s.calls++
 		if r.URL.Path == "/adapt" {
 			return
 		}
+		s.calls++
 		if r.Method != http.MethodPost || r.URL.Path != "/load" {
 			t.Errorf("the stub expected POST /load, received %s %s", r.Method, r.URL.Path)
 		}
@@ -77,7 +77,7 @@ func setupChainEnv(t *testing.T, failReload bool) *chainEnv {
 	}
 
 	caddyfile := filepath.Join(tmp, "Caddyfile")
-	if err := os.WriteFile(caddyfile, []byte("example.com {\n}\n"), 0600); err != nil {
+	if err := os.WriteFile(caddyfile, []byte("example.com {\n\timport /etc/caddy/ui-managed/ip-rules-site0_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site0_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site1_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site1_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site2_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site2_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site3_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site3_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site4_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site4_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site5_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site5_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site6_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site6_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site7_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site7_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site8_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site8_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site9_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site9_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-example_com.conf\n\timport /etc/caddy/ui-managed/waf-example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-api_example_com.conf\n\timport /etc/caddy/ui-managed/waf-api_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-test_com.conf\n\timport /etc/caddy/ui-managed/waf-test_com.conf\n}\n"), 0600); err != nil {
 		t.Fatalf("failed to write test Caddyfile: %v", err)
 	}
 
@@ -1070,7 +1070,7 @@ func TestPreflightRejectionKeepsTheLiveOverlay(t *testing.T) {
 	env := setupChainEnv(t, false)
 	seedWAFOverlay(t, env.managedDir, "example.com", oldWAFContent)
 	caddyfile := filepath.Join(t.TempDir(), "Caddyfile")
-	if err := os.WriteFile(caddyfile, []byte("example.com {\n import /etc/caddy/ui-managed/waf-example_com.conf\n}\n"), 0600); err != nil {
+	if err := os.WriteFile(caddyfile, []byte("example.com {\n\timport /etc/caddy/ui-managed/ip-rules-site0_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site0_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site1_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site1_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site2_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site2_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site3_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site3_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site4_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site4_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site5_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site5_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site6_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site6_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site7_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site7_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site8_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site8_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-site9_example_com.conf\n\timport /etc/caddy/ui-managed/waf-site9_example_com.conf\n import /etc/caddy/ui-managed/waf-example_com.conf\n}\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("CADDY_UI_CADDYFILE", caddyfile)

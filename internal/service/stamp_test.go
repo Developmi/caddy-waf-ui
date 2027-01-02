@@ -27,7 +27,7 @@ func TestExclusionsChangeTheWAFDirectives(t *testing.T) {
 	defer admin.Close()
 	dir := t.TempDir()
 	caddyfile := filepath.Join(dir, "Caddyfile")
-	if err := os.WriteFile(caddyfile, []byte("example.com {\n}\n"), 0o600); err != nil {
+	if err := os.WriteFile(caddyfile, []byte("example.com {\n\timport /etc/caddy/ui-managed/ip-rules-example_com.conf\n\timport /etc/caddy/ui-managed/waf-example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-api_example_com.conf\n\timport /etc/caddy/ui-managed/waf-api_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-test_com.conf\n\timport /etc/caddy/ui-managed/waf-test_com.conf\n}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("CADDY_ADMIN_URL", admin.URL)

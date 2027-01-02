@@ -6,12 +6,17 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"sync"
 
 	"github.com/developmi/caddy-waf-ui/internal/auth"
 	"github.com/developmi/caddy-waf-ui/internal/domain"
 	"github.com/developmi/caddy-waf-ui/internal/service"
 	"github.com/developmi/caddy-waf-ui/internal/waf"
 )
+
+// rulesMu makes "read the active rules, change them, write them" one step:
+// without it concurrent requests drop each other's rules.
+var rulesMu sync.Mutex
 
 // redirectAfterForm applies the PRG pattern (web-ui spec): POST + 303 with
 // ?flash=, preserving ?tab, ?domain, ?search and ?actionFilter so the source
@@ -80,6 +85,9 @@ func HandleFormSetMode(w http.ResponseWriter, r *http.Request) {
 // COMPLETE list to the shared chain - which replaces the overlay. Without the
 // merge, adding a rule would silently delete the existing ones.
 func HandleFormAddExclusion(w http.ResponseWriter, r *http.Request) {
+	rulesMu.Lock()
+	defer rulesMu.Unlock()
+
 	domainName := r.PathValue("domain")
 	exclusion := waf.Exclusion{
 		Type:  waf.ExcludeByID,
@@ -105,6 +113,9 @@ func HandleFormAddExclusion(w http.ResponseWriter, r *http.Request) {
 // entry to the DENY or ALLOW list of the current state and sends the complete
 // list to the shared chain (same merge reason as exclusions).
 func HandleFormAddIPRule(w http.ResponseWriter, r *http.Request) {
+	rulesMu.Lock()
+	defer rulesMu.Unlock()
+
 	domainName := r.PathValue("domain")
 	cidr := r.FormValue("cidr")
 	action := r.FormValue("action")
@@ -137,6 +148,9 @@ func HandleFormAddIPRule(w http.ResponseWriter, r *http.Request) {
 
 // HandleFormDeleteExclusion removes one exclusion (type, value, param).
 func HandleFormDeleteExclusion(w http.ResponseWriter, r *http.Request) {
+	rulesMu.Lock()
+	defer rulesMu.Unlock()
+
 	domainName := r.PathValue("domain")
 	target := waf.Exclusion{Type: waf.ExclusionType(r.FormValue("type")), Value: r.FormValue("value"), Param: r.FormValue("param")}
 
@@ -159,6 +173,9 @@ func HandleFormDeleteExclusion(w http.ResponseWriter, r *http.Request) {
 
 // HandleFormDeleteIPRule removes one address from the DENY or ALLOW list.
 func HandleFormDeleteIPRule(w http.ResponseWriter, r *http.Request) {
+	rulesMu.Lock()
+	defer rulesMu.Unlock()
+
 	domainName := r.PathValue("domain")
 	cidr := r.FormValue("cidr")
 
