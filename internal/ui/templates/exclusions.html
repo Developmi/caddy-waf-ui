@@ -6,7 +6,7 @@
     <div>
       <h1 class="banner-title banner-title-base">⚠️ OWASP CRS Exclusion Management</h1>
       <p class="banner-sub">
-        Generates <code>/etc/caddy/ui-managed/exclusions-{{ slug .CurrentSite.Domain }}.conf</code>
+        Generates <code>{{ includeDir }}/exclusions-{{ slug .CurrentSite.Domain }}.conf</code>
       </p>
     </div>
 
@@ -90,8 +90,17 @@
         <div class="list-col list-col--wide">
           {{ range .ActiveExclusions }}
             <div class="rule-chip rule-chip--wide">
-              <strong class="u-mono u-text-amber">Rule ID: {{ .Value }}</strong>
+              <strong class="u-mono u-text-amber">{{ if eq .Type "tag" }}Tag{{ else }}Rule ID{{ end }}: {{ .Value }}</strong>
               {{ if .Param }}<span class="badge-tag badge-offset-sm">param: {{ .Param }}</span>{{ end }}
+              <form method="POST" action="/sites/{{ $.CurrentSite.Domain }}/exclusions/delete" class="m-0 u-inline-block" data-confirm="Remove this exclusion? The CRS rule is enforced again.">
+                <input type="hidden" name="csrf" value="{{ $.CSRF }}">
+                <input type="hidden" name="domain" value="{{ $.CurrentSite.Domain }}">
+                <input type="hidden" name="tab" value="exclusions">
+                <input type="hidden" name="type" value="{{ .Type }}">
+                <input type="hidden" name="value" value="{{ .Value }}">
+                <input type="hidden" name="param" value="{{ .Param }}">
+                <button type="submit" class="secondary outline btn-mini">Remove</button>
+              </form>
             </div>
           {{ end }}
         </div>
@@ -121,9 +130,6 @@
 
 </div>
 {{ else }}
-<div class="card-box card-box--padded">
-  <h1 class="banner-title">No Managed Domains</h1>
-  <p class="card-box-empty">No managed domains registered yet.</p>
-</div>
+{{ template "nosites" . }}
 {{ end }}
 {{end}}

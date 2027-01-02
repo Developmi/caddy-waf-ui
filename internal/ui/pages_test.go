@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/developmi/caddy-waf-ui/internal/auth"
 	"github.com/developmi/caddy-waf-ui/internal/domain"
 	"github.com/developmi/caddy-waf-ui/internal/logs"
 )
@@ -308,7 +310,7 @@ func TestOverviewScanFailureRendersEmptyState(t *testing.T) {
 			t.Fatalf("flash=%s: expected 200 with the empty state, got %d", flash, rec2.Code)
 		}
 		body := rec2.Body.String()
-		if !strings.Contains(body, "No managed domains registered yet.") {
+		if !strings.Contains(body, "No managed sites") {
 			t.Errorf("flash=%s: the overview must render the honest empty state", flash)
 		}
 		if !strings.Contains(body, want) {
@@ -382,7 +384,7 @@ func TestHandleLoginPageWithoutSessionRendersForm(t *testing.T) {
 func TestHandleLoginPageWithSessionRedirects(t *testing.T) {
 	t.Setenv("CADDY_UI_TOKEN", "super-secret-token")
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
-	req.AddCookie(&http.Cookie{Name: "CADDY_UI_TOKEN", Value: "super-secret-token", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+	req.AddCookie(&http.Cookie{Name: "CADDY_UI_TOKEN", Value: auth.NewSessionValue(), Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 	rec := httptest.NewRecorder()
 	HandleLoginPage(rec, req)
 
@@ -440,5 +442,133 @@ func TestLoadLogsSuccessPopulatesEntries(t *testing.T) {
 	}
 	if data.LogPages < 1 {
 		t.Errorf("with entries there must be at least 1 page, got %d", data.LogPages)
+	}
+}
+
+// The overview reads the audit log too, with fewer entries than it can list.
+func TestOverviewShowsDetections(t *testing.T) {
+	t.Setenv("CADDY_UI_AUDIT_LOG", filepath.Join("..", "logs", "testdata", "audit-coraza-v3.jsonl"))
+	t.Setenv("CADDY_UI_MANAGED_DIR", t.TempDir())
+	t.Setenv("CADDY_UI_BACKUP_DIR", t.TempDir())
+
+	rec := httptest.NewRecorder()
+	HandleIndex(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, `<div class="value" id="detections">1</div>`) {
+		t.Fatalf("expected 1 detection, got %d:\n%s", rec.Code, body)
+	}
+	if !strings.Contains(body, "Client: 127.0.0.1") || !strings.Contains(body, "</html>") {
+		t.Errorf("the recent entry or the end of the page is missing:\n%s", body)
+	}
+}
+
+// An unreadable log must not look like a quiet one.
+func TestOverviewAndLogsShowReadError(t *testing.T) {
+	t.Setenv("CADDY_UI_AUDIT_LOG", t.TempDir())
+	t.Setenv("CADDY_UI_MANAGED_DIR", t.TempDir())
+	t.Setenv("CADDY_UI_BACKUP_DIR", t.TempDir())
+
+	for _, target := range []string{"/", "/?tab=logs"} {
+		rec := httptest.NewRecorder()
+		HandleIndex(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		if !strings.Contains(rec.Body.String(), "The audit log could not be read") {
+			t.Errorf("%s: the read error is not shown", target)
+		}
+	}
+}
+
+func TestDateShowsZone(t *testing.T) {
+	format := funcMap["date"].(func(any, string) string)
+	prev := displayZone
+	displayZone = time.FixedZone("-05", -5*3600)
+	defer func() { displayZone = prev }()
+
+	if got := format("2027-01-02T05:48:27Z", dateTimeLayout); got != "2027-01-02 00:48:27 -05" {
+		t.Errorf("got %q", got)
+	}
+}
+
+// A site that imports its WAF overlay is managed even before the first write,
+// when the placeholder has no header yet.
+func TestSitesDiscoveredFromCaddyfileImports(t *testing.T) {
+	managed := t.TempDir()
+	caddyfile := filepath.Join(t.TempDir(), "Caddyfile")
+	content := "app.example.com:443 {\n    import /etc/caddy/ui-managed/waf-app_example_com.conf\n}\nhttp://demo.localhost {\n    import /etc/caddy/ui-managed/waf-demo_localhost.conf\n}\nplain.example.com {\n}\n"
+	if err := os.WriteFile(caddyfile, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(managed, "waf-app_example_com.conf"), []byte("# placeholder\n"), 0640); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CADDY_UI_MANAGED_DIR", managed)
+	t.Setenv("CADDY_UI_CADDYFILE", caddyfile)
+
+	sites := scanSites()
+
+	if len(sites) != 2 || sites[0].Domain != "app.example.com" || sites[1].Domain != "demo.localhost" || sites[0].Mode != "" {
+		t.Fatalf("unexpected sites: %d %+v", len(sites), sites)
+	}
+}
+
+func TestHeaderShowsBuildVersionAndConfiguredPaths(t *testing.T) {
+	prev := Version
+	Version = "v9.8.7"
+	defer func() { Version = prev }()
+	t.Setenv("CADDY_UI_MANAGED_DIR", t.TempDir())
+	t.Setenv("CADDY_UI_INCLUDE_DIR", "/custom/include")
+	t.Setenv("CADDY_UI_AUDIT_LOG", "/custom/audit.log")
+
+	rec := httptest.NewRecorder()
+	HandleIndex(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := rec.Body.String()
+
+	for _, want := range []string{"v9.8.7", "/custom/include", "/custom/audit.log"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	for _, fixed := range []string{"v1.0.0", "/etc/caddy/ui-managed", "/data/logs"} {
+		if strings.Contains(body, fixed) {
+			t.Errorf("fixed value %q is still in the page", fixed)
+		}
+	}
+}
+
+// Without sites every view says why and how to register one.
+func TestNoSitesExplainsRegistration(t *testing.T) {
+	t.Setenv("CADDY_UI_MANAGED_DIR", t.TempDir())
+	t.Setenv("CADDY_UI_CADDYFILE", filepath.Join(t.TempDir(), "none"))
+
+	for _, tab := range []string{"overview", "sites", "exclusions", "iprules", "rollback"} {
+		rec := httptest.NewRecorder()
+		HandleIndex(rec, httptest.NewRequest(http.MethodGet, "/?tab="+tab, nil))
+		for _, want := range []string{"No managed sites", "import /etc/caddy/ui-managed/waf-", "ui_managed: true"} {
+			if !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("%s: missing %q", tab, want)
+			}
+		}
+	}
+}
+
+// The overview warns when the target cannot load WAF directives and shows the
+// rule set version the engine reported.
+func TestOverviewShowsEngineAndRuleset(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"unrecognized directive: coraza_waf"}`))
+	}))
+	defer server.Close()
+	t.Setenv("CADDY_ADMIN_URL", server.URL)
+	t.Setenv("CADDY_UI_MANAGED_DIR", t.TempDir())
+	t.Setenv("CADDY_UI_AUDIT_LOG", filepath.Join("..", "logs", "testdata", "audit-coraza-v3.jsonl"))
+
+	rec := httptest.NewRecorder()
+	HandleIndex(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	for _, want := range []string{"does not accept coraza_waf", "OWASP_CRS/4.32.0"} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("missing %q", want)
+		}
 	}
 }

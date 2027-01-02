@@ -11,4 +11,6 @@ type AuditEntry struct {
 	URI       string
 	Action    string
 	Message   string
+	// Ruleset is the rule set the engine reported for the transaction.
+	Ruleset string `json:"ruleset,omitempty"`
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"net"
+	"regexp"
 	"strings"
 	"text/template"
 	"time"
@@ -17,23 +18,26 @@ type IPRules struct {
 	Denylist  []string `json:"denylist"`
 }
 
-// Template based on Caddy's native configuration examples.
+// client_ip is the visitor address as resolved by the base Caddyfile
+// (trusted_proxies, client_ip_headers); remote_ip would be the proxy.
+// redir, not abort: Caddy orders "handle" before "abort", so an abort never
+// runs on a site that uses handle blocks. 401 is the only non-3xx redir code.
 const ipRulesTemplate = `# Caddy WAF UI managed - do not edit manually
 {{ .Header }}
 
 {{ if .DenyStr -}}
 # Denylist
 @ip_deny_{{ .Slug }} {
-    remote_ip {{ .DenyStr }}
+    client_ip {{ .DenyStr }}
 }
-abort @ip_deny_{{ .Slug }}
+redir @ip_deny_{{ .Slug }} /blocked 401
 {{ end }}
 {{- if .AllowStr }}
 # Allowlist (if set, all other IPs are denied)
 @ip_allow_{{ .Slug }} {
-    not remote_ip {{ .AllowStr }}
+    not client_ip {{ .AllowStr }}
 }
-abort @ip_allow_{{ .Slug }}
+redir @ip_allow_{{ .Slug }} /blocked 401
 {{ end }}
 {{- if and (not .DenyStr) (not .AllowStr) -}}
 # No IP rules configured for this domain.
@@ -83,14 +87,32 @@ func normalizeIPEntries(entries []string) ([]string, error) {
 	return normalized, nil
 }
 
+var (
+	legacyMatcher = regexp.MustCompile(`(?m)^(\s*(?:not )?)remote_ip `)
+	legacyAbort   = regexp.MustCompile(`(?m)^abort (@ip_(?:deny|allow)_\S+)$`)
+)
+
+// Migrate rewrites an overlay generated before v1.5.0 (remote_ip + abort) to
+// the current directives. Current overlays are returned unchanged.
+func Migrate(content []byte) []byte {
+	content = legacyMatcher.ReplaceAll(content, []byte("${1}client_ip "))
+	return legacyAbort.ReplaceAll(content, []byte("redir $1 /blocked 401"))
+}
+
 // ValidateIPRules validates both lists (allow and deny) without generating
 // configuration. The service chain (D2) invokes it BEFORE the backup to fail
 // fast and not leave snapshots of invalid entries.
 func ValidateIPRules(rules IPRules) error {
-	if _, err := normalizeIPEntries(rules.Denylist); err != nil {
+	deny, err := normalizeIPEntries(rules.Denylist)
+	if err != nil {
 		return err
 	}
-	_, err := normalizeIPEntries(rules.Allowlist)
+	for _, entry := range deny {
+		if strings.HasSuffix(entry, "/0") {
+			return fmt.Errorf("denylist entry %q would block every visitor", entry)
+		}
+	}
+	_, err = normalizeIPEntries(rules.Allowlist)
 	return err
 }
 

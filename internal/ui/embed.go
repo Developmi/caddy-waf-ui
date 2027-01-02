@@ -7,30 +7,53 @@ import (
 	"io/fs"
 	"time"
 
+	"github.com/developmi/caddy-waf-ui/internal/config"
 	"github.com/developmi/caddy-waf-ui/internal/domain"
 )
 
 //go:embed templates
 var templateFS embed.FS
 
+// Layouts of the dates shown to the operator, always with the zone (set TZ on
+// the container to change it).
+const (
+	dateTimeLayout = "2006-01-02 15:04:05 MST"
+	minuteLayout   = "2006-01-02 15:04 MST"
+)
+
+// displayZone is the zone dates are shown in (TZ).
+var displayZone = time.Local
+
+// dateOf formats a time or an RFC3339 string in the local zone.
+func dateOf(value any, layout string) string {
+	switch t := value.(type) {
+	case time.Time:
+		return t.In(displayZone).Format(layout)
+	case string:
+		if parsed, err := time.Parse(time.RFC3339, t); err == nil {
+			return parsed.In(displayZone).Format(layout)
+		}
+		return t
+	default:
+		return fmt.Sprint(value)
+	}
+}
+
+// Version is the build version shown in the header; main sets it.
+var Version = "dev"
+
 // funcMap exposes template helpers: "date" (date with Go layout, replaces
 // the |date filter of Jinja) and "slug" (normalization D4, replaces
 // DomainClean).
 var funcMap = template.FuncMap{
-	"date": func(value any, layout string) string {
-		switch t := value.(type) {
-		case time.Time:
-			return t.Format(layout)
-		case string:
-			if parsed, err := time.Parse(time.RFC3339, t); err == nil {
-				return parsed.Format(layout)
-			}
-			return t
-		default:
-			return fmt.Sprint(value)
-		}
-	},
-	"slug": domain.DomainSlug,
+	"date":       dateOf,
+	"slug":       domain.DomainSlug,
+	"version":    func() string { return Version },
+	"includeDir": config.IncludeDir,
+	"auditLog":   config.AuditLogPath,
+	"backupDir":  config.BackupDir,
+	"datetime":   func(value any) string { return dateOf(value, dateTimeLayout) },
+	"minute":     func(value any) string { return dateOf(value, minuteLayout) },
 }
 
 // pageNames are the pages that define the "content" block over "base".

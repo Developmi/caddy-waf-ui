@@ -30,9 +30,10 @@ const defaultPageSize = 50
 // it without generating huge fixtures.
 var maxTailBytes int64 = 2 << 20
 
-// layoutApache is the timestamp format of the Coraza audit log
-// ("02/Jan/2006:15:04:20 -0700", see internal/auditlog/auditlog.go).
-const layoutApache = "02/Jan/2006:15:04:05 -0700"
+// timestampLayouts are the "timestamp" formats of the audit log: Coraza v3
+// writes the first one (no zone, the container clock, UTC by default); the
+// Apache form comes from older writers.
+var timestampLayouts = []string{"2006/01/02 15:04:05", "02/Jan/2006:15:04:05 -0700"}
 
 // Options controls the filtering and pagination of Read.
 type Options struct {
@@ -179,6 +180,9 @@ type auditTransaction struct {
 	Request       *struct {
 		URI string `json:"uri"`
 	} `json:"request"`
+	Producer struct {
+		Rulesets []string `json:"rulesets"`
+	} `json:"producer"`
 }
 
 type auditMessage struct {
@@ -205,6 +209,7 @@ func entryFromLine(l auditLine) (AuditEntry, error) {
 		Timestamp: normalizeTimestamp(l.Transaction.Timestamp, l.Transaction.UnixTimestamp),
 		Client:    l.Transaction.ClientIP,
 		Action:    classify(l.Transaction.Action, l.Transaction.IsInterrupted, actionsetsOf(l.Messages)),
+		Ruleset:   strings.Join(l.Transaction.Producer.Rulesets, ", "),
 	}
 	if l.Transaction.Request != nil {
 		entry.URI = l.Transaction.Request.URI
@@ -338,19 +343,25 @@ func paginate(entries []AuditEntry, page, pageSize int) Page {
 	return Page{Entries: entries[start:end], Page: page, PageSize: pageSize, Total: total, Pages: pages}
 }
 
-// normalizeTimestamp converts the Coraza timestamp (Apache format) to
-// RFC3339 so the date helper of the templates can format it; if it is not
-// recognized, it keeps the raw value. Without a timestamp it uses
-// unix_timestamp.
+// normalizeTimestamp returns the entry time as RFC3339 in UTC so the date
+// helper of the templates can show it in the local zone. unix_timestamp is
+// unambiguous and wins (Coraza v3 writes nanoseconds); an unrecognized text
+// timestamp is kept raw.
 func normalizeTimestamp(ts string, unix int64) string {
-	if ts != "" {
-		if parsed, err := time.Parse(layoutApache, ts); err == nil {
-			return parsed.Format(time.RFC3339)
-		}
-		return ts
-	}
 	if unix > 0 {
-		return time.Unix(unix, 0).UTC().Format(time.RFC3339)
+		t := time.Unix(unix, 0)
+		if unix > 1e12 { // nanoseconds: seconds do not get there for millennia
+			t = time.Unix(0, unix)
+		}
+		return t.UTC().Format(time.RFC3339)
+	}
+	for _, layout := range timestampLayouts {
+		if parsed, err := time.Parse(layout, ts); err == nil {
+			return parsed.UTC().Format(time.RFC3339)
+		}
 	}
 	return ts
 }
+
+// WindowBytes is how much of the end of the audit log Read looks at.
+func WindowBytes() int64 { return maxTailBytes }

@@ -21,6 +21,8 @@ SecRule ARGS:q "@unconditionalMatch" "id:9000001,phase:2,pass,nolog,ctl:ruleRemo
 SecRuleRemoveByTag "php-code-injection"
 SecRule ARGS:cmd "@unconditionalMatch" "id:9000002,phase:2,pass,nolog,ctl:ruleRemoveByTag=rce"
 # stray comment that must be ignored
+SecRuleUpdateTargetById 941100 "!ARGS:body"
+SecRuleUpdateTargetByTag "attack-xss" "!ARGS:html"
 `)
 
 	got, err := parseExclusionsOverlay(content)
@@ -32,6 +34,8 @@ SecRule ARGS:cmd "@unconditionalMatch" "id:9000002,phase:2,pass,nolog,ctl:ruleRe
 		{Type: waf.ExcludeByID, Value: "942100", Param: "q"},
 		{Type: waf.ExcludeByTag, Value: "php-code-injection"},
 		{Type: waf.ExcludeByTag, Value: "rce", Param: "cmd"},
+		{Type: waf.ExcludeByID, Value: "941100", Param: "body"},
+		{Type: waf.ExcludeByTag, Value: "attack-xss", Param: "html"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("expected %d exclusions, got %d: %+v", len(want), len(got), got)
@@ -132,5 +136,19 @@ func TestReadExclusionsRoundTripFromDisk(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Value != "942100" {
 		t.Errorf("expected the exclusion 942100, got %+v", got)
+	}
+}
+
+func TestParseIPRulesOverlayReadsCurrentAndLegacyMatchers(t *testing.T) {
+	for _, matcher := range []string{"client_ip", "remote_ip"} {
+		content := "@ip_deny_x {\n    " + matcher + " 203.0.113.7/32\n}\n@ip_allow_x {\n    not " + matcher + " 198.51.100.1/32\n}\n"
+		rules, err := parseIPRulesOverlay([]byte(content))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rules.Denylist) != 1 || rules.Denylist[0] != "203.0.113.7/32" ||
+			len(rules.Allowlist) != 1 || rules.Allowlist[0] != "198.51.100.1/32" {
+			t.Errorf("%s: got %+v", matcher, rules)
+		}
 	}
 }

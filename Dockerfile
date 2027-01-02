@@ -1,7 +1,7 @@
 # Stage 1: Build (builder)
 # Exact toolchain and digest pin: go.mod declares go 1.27.5 (GOTOOLCHAIN=auto
 # does not download versions on each build - reproducibility, no float).
-FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS builder
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder
 
 # Enable Go modules and configure the working directory
 ENV GO111MODULE=on
@@ -61,8 +61,9 @@ EXPOSE 8080
 
 # Healthcheck: GET /health is public (no auth) - busybox wget ships in alpine.
 # wget returns exit != 0 when it cannot connect, which marks the container unhealthy.
+# It probes the address of CADDY_UI_BIND (loopback when bound to every one).
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD ["wget", "-qO-", "http://127.0.0.1:8080/health"]
+  CMD ["sh", "-c", "bind=\"${CADDY_UI_BIND:-0.0.0.0:8080}\"; host=\"${bind%:*}\"; case \"$host\" in \"\"|0.0.0.0|\"[::]\") host=127.0.0.1;; esac; wget -qO- \"http://$host:${bind##*:}/health\""]
 
 # Entry point
 ENTRYPOINT ["./caddy-waf-ui"]

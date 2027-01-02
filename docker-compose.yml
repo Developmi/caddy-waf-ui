@@ -50,6 +50,8 @@ services:
       # after recreating the volumes (down -v / first boot).
       ui-config-init:
         condition: service_completed_successfully
+      audit-log-init:
+        condition: service_completed_successfully
     logging:
       driver: json-file
       options:
@@ -57,6 +59,26 @@ services:
         max-file: "3"
     networks:
       - caddy-network
+
+  # The caddy-waf image ships its audit log owner-only (0600) and the UI runs
+  # as another user: this lets Caddy's group read it (the log holds request
+  # data, so nobody else), as its owner, before Caddy starts.
+  audit-log-init:
+    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.10.0@sha256:23ae701ff04ae23dc69939d4f549c8751ca35fc52a0b2f97915e994b6f1dbab2}
+    container_name: audit-log-init
+    restart: "no"
+    read_only: true
+    network_mode: none
+    entrypoint: ["sh", "-c", "touch /data/logs/coraza-audit.log && chmod 0640 /data/logs/coraza-audit.log"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 32
+    volumes:
+      - caddy_data:/data
 
   # ui-managed overlays initializer. Runs once (restart: "no") with the same
   # image and user (uiuser) as the UI: the files it creates keep the UI's
@@ -90,15 +112,17 @@ services:
       - ./Caddyfile.example:/etc/caddy/Caddyfile.example:ro
       - caddy-ui-config:/ui-managed:rw
 
-  # Example backend service (optional)
-  # Immutable Alpine 3.25.1 digest serving a minimal HTTP response.
+  # Example backend service (optional): Caddy's own static responder, from
+  # the image already pulled for the proxy.
   example-app:
-    image: ${EXAMPLE_APP_IMAGE:-alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e}
+    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.10.0@sha256:23ae701ff04ae23dc69939d4f549c8751ca35fc52a0b2f97915e994b6f1dbab2}
     container_name: example-app
     user: "65534:65534"
     restart: unless-stopped
     read_only: true
-    entrypoint: ["sh", "-c", "printf 'ok\\n' > /tmp/index.html && exec httpd -f -p 80 -h /tmp"]
+    entrypoint: ["caddy", "respond", "--listen", ":80", "ok"]
+    healthcheck:
+      disable: true # the image checks for a Caddy admin API
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -122,6 +146,9 @@ services:
     build: .
     container_name: caddy-waf-ui
     user: "1000:1000"
+    # Caddy's group, only to read the audit log.
+    group_add:
+      - "1337"
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -162,6 +189,7 @@ services:
       - CADDY_UI_BIND=${CADDY_UI_BIND:-0.0.0.0:8080}
       - CADDY_UI_LOG_LEVEL=${CADDY_UI_LOG_LEVEL:-info}
       - CADDY_UI_AUDIT_LOG=${CADDY_UI_AUDIT_LOG:-/data/logs/coraza-audit.log}
+      - CADDY_UI_SESSION_TIMEOUT=${CADDY_UI_SESSION_TIMEOUT:-15m}
     logging:
       driver: json-file
       options:

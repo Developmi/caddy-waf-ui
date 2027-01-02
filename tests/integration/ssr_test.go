@@ -30,7 +30,7 @@ func setupSSR(t *testing.T, admin *adminStub) http.Handler {
 	t.Setenv("CADDY_UI_BACKUP_DIR", backupDir)
 
 	caddyfile := filepath.Join(tmp, "Caddyfile")
-	if err := os.WriteFile(caddyfile, []byte("example.com {\n}\n"), 0600); err != nil {
+	if err := os.WriteFile(caddyfile, []byte("example.com {\n\timport /etc/caddy/ui-managed/ip-rules-example_com.conf\n\timport /etc/caddy/ui-managed/waf-example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-api_example_com.conf\n\timport /etc/caddy/ui-managed/waf-api_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-test_com.conf\n\timport /etc/caddy/ui-managed/waf-test_com.conf\n}\n"), 0600); err != nil {
 		t.Fatalf("failed to write test Caddyfile: %v", err)
 	}
 	t.Setenv("CADDY_UI_CADDYFILE", caddyfile)
@@ -50,7 +50,7 @@ func setupSSR(t *testing.T, admin *adminStub) http.Handler {
 
 // sessionCookie returns a valid cookie like the one POST /login sets.
 func sessionCookie() *http.Cookie {
-	return &http.Cookie{Name: "CADDY_UI_TOKEN", Value: "super-secret-token", Path: "/"}
+	return &http.Cookie{Name: "CADDY_UI_TOKEN", Value: auth.NewSessionValue(), Path: "/"}
 }
 
 // formRequest builds a urlencoded POST with an optional cookie.
@@ -89,8 +89,8 @@ func TestSSRLoginSetsSessionCookie(t *testing.T) {
 		t.Errorf("expected a redirect to /, got %q", loc)
 	}
 	setCookie := rec.Header().Get("Set-Cookie")
-	if !strings.Contains(setCookie, "CADDY_UI_TOKEN=super-secret-token") {
-		t.Errorf("the cookie does not carry the token: %q", setCookie)
+	if !strings.Contains(setCookie, "CADDY_UI_TOKEN=") || strings.Contains(setCookie, "super-secret-token") {
+		t.Errorf("the cookie must be a session value, not the raw token: %q", setCookie)
 	}
 	for _, flag := range []string{"HttpOnly", "Secure", "SameSite=Strict"} {
 		if !strings.Contains(setCookie, flag) {

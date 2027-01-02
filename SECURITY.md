@@ -4,7 +4,7 @@
 
 | Version | Supported |
 |---|---|
-| 1.4.x (latest: v1.4.10) | ✅ |
+| 1.5.x (latest: v1.5.0) | ✅ |
 | 1.3.x | ❌ |
 | 1.2.x | ❌ |
 | 1.1.x | ❌ |
@@ -140,14 +140,14 @@ per deployment via `CADDY_UI_BIND`.
 
 Documented design decisions, not defects:
 
-- **Logout is client-side only.** The session token is stateless: a
-  high-entropy bearer token compared in constant time
-  (`subtle.ConstantTimeCompare`), with no server-side session store. Logout
-  clears the cookie but **cannot revoke or expire tokens already issued** -
-  anyone who captured a valid token keeps using it until the service
-  redeploys with a rotated `CADDY_UI_TOKEN`. This is the accepted trade-off
-  of a single-operator admin console: treat the token as full admin access
-  and rotate it when it may have been exposed.
+- **One shared token.** Browser sessions end after
+  `CADDY_UI_SESSION_TIMEOUT` of inactivity (15 minutes by default), and
+  signing out ends **every** browser session, copied cookies included. The
+  token itself (`Authorization: Bearer`) has no expiry: treat it as full
+  admin access and rotate it when it may have been exposed.
+- **Behind a reverse proxy the rate limits are shared.** The key is the
+  connection address; forwarding headers are not trusted, so all clients of
+  one proxy share a bucket.
 - **Native sliding token-bucket rate limiting.** `POST /login` is throttled
   to 5 requests/minute per client IP (burst 5) with a global ceiling of 60
   requests/minute. `/api/*` is throttled to 120 requests/minute per client IP

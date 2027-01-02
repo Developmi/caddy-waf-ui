@@ -28,7 +28,7 @@ coraza_waf {
         SecAuditEngine RelevantOnly
         SecAuditLog {{ .AuditPath }}
         SecAuditLogFormat JSON
-        SecAuditLogParts ABCDEFGHIJKZ
+        SecAuditLogParts ABDFHKZ
     ` + "`" + `
 }
 `

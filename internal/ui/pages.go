@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -57,6 +60,7 @@ type pageData struct {
 	ActiveTab        string
 	Flash            string
 	FlashType        string
+	FlashDetail      string
 	CSRF             string
 	Sites            []*domain.Site
 	CurrentSite      *domain.Site
@@ -71,6 +75,13 @@ type pageData struct {
 	ActionFilter     string
 	LogPage          int
 	LogPages         int
+	LogError         string
+	Detections       int
+	Engine           string
+	ExportCaddyfile  string
+	ExportHardened   string
+	RecentLogs       []logs.AuditEntry
+	LogWindowMiB     int64
 	LogPrevURL       string
 	LogNextURL       string
 	CRSCatalog       []crsRule
@@ -90,7 +101,7 @@ func flashMessage(key string) string {
 	case "success":
 		return "Configuration updated successfully."
 	case "error":
-		return "The configuration could not be applied. Check the service logs for details."
+		return "The configuration could not be applied."
 	case "invalid_login":
 		return "Invalid access token."
 	case "logged_out":
@@ -114,14 +125,23 @@ func flashType(key string) string {
 // flashCookie carries the flash between the consuming redirect (one-shot) and
 // the page render: the URL stays clean and a refresh does not re-show the old
 // toast. The cookie is ephemeral (60s), HttpOnly + SameSite=Lax.
-const flashCookieName = "ui_flash"
+const (
+	flashCookieName   = "ui_flash"
+	flashDetailCookie = "ui_flash_detail"
+	// maxFlashDetail keeps the escaped reason under the 4 KiB cookie limit.
+	maxFlashDetail = 1000
+)
 
 // setFlashCookie sets the ephemeral flash cookie for the consuming hop (same
 // flag convention as the session cookie: HttpOnly + Secure).
 func setFlashCookie(w http.ResponseWriter, key string) {
+	setOneShotCookie(w, flashCookieName, key)
+}
+
+func setOneShotCookie(w http.ResponseWriter, name, value string) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     flashCookieName,
-		Value:    key,
+		Name:     name,
+		Value:    value,
 		Path:     "/",
 		MaxAge:   60,
 		HttpOnly: true,
@@ -133,12 +153,16 @@ func setFlashCookie(w http.ResponseWriter, key string) {
 // takeFlashCookie reads the flash cookie and deletes it (one-shot: it is
 // consumed on the first render; a later refresh does not re-show it).
 func takeFlashCookie(w http.ResponseWriter, r *http.Request) (string, bool) {
-	cookie, err := r.Cookie(flashCookieName)
+	return takeOneShotCookie(w, r, flashCookieName)
+}
+
+func takeOneShotCookie(w http.ResponseWriter, r *http.Request, name string) (string, bool) {
+	cookie, err := r.Cookie(name)
 	if err != nil {
 		return "", false
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     flashCookieName,
+		Name:     name,
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,
@@ -176,8 +200,35 @@ func scanSites() []*domain.Site {
 	if err != nil {
 		slog.Warn("error scanning overlays", "error", err)
 	}
+	sites = append(sites, importedSites(sites)...)
 	sort.Slice(sites, func(i, j int) bool { return sites[i].Domain < sites[j].Domain })
 	return sites
+}
+
+// importedSites returns the sites whose block in the base Caddyfile imports a
+// WAF overlay that carries no header yet (a fresh placeholder), so they can be
+// configured from the UI. Their mode is empty: no WAF directives yet.
+func importedSites(known []*domain.Site) []*domain.Site {
+	caddyfile, err := os.ReadFile(config.CaddyfilePath())
+	if err != nil {
+		return nil
+	}
+	seen := make(map[string]bool, len(known))
+	for _, site := range known {
+		seen[domain.DomainSlug(site.Domain)] = true
+	}
+	var found []*domain.Site
+	for _, host := range caddy.ExpectedHosts(caddyfile) {
+		if name, _, err := net.SplitHostPort(host); err == nil {
+			host = name
+		}
+		slug := domain.DomainSlug(host)
+		if !seen[slug] && bytes.Contains(caddyfile, []byte("/waf-"+slug+".conf")) {
+			seen[slug] = true
+			found = append(found, &domain.Site{Domain: host})
+		}
+	}
+	return found
 }
 
 // findSite locates the site selected by ?domain=; without a match (or without
@@ -268,21 +319,37 @@ func logPageURL(q url.Values, page int) string {
 	return "/?" + query.Encode()
 }
 
-// loadLogs reads the requested page of the Coraza audit log (D7) with the
-// query string filters. If the file does not exist yet (first start) a warn
-// is logged and the table stays in an honest empty state.
-func loadLogs(q url.Values) (logs.Page, bool) {
-	page, _ := strconv.Atoi(q.Get("page"))
-	result, err := logs.Read(logs.AuditLogPath(), logs.Options{
-		Search: q.Get("search"),
-		Action: q.Get("actionFilter"),
-		Page:   page,
-	})
+// recentEntries is how many entries the overview lists.
+const recentEntries = 5
+
+// loadLogs fills the audit log fields of the page: the explorer gets the
+// requested page with the query filters, the overview the unfiltered count and
+// the latest entries. A missing file is the honest empty state (nothing was
+// audited yet); any other failure is shown, so it does not look like silence.
+func loadLogs(data *pageData, q url.Values, tab string) {
+	opts := logs.Options{PageSize: recentEntries}
+	if tab == "logs" {
+		page, _ := strconv.Atoi(q.Get("page"))
+		opts = logs.Options{Search: q.Get("search"), Action: q.Get("actionFilter"), Page: page}
+	}
+	data.LogWindowMiB = logs.WindowBytes() >> 20
+	result, err := logs.Read(logs.AuditLogPath(), opts)
 	if err != nil {
 		slog.Warn("failed to read the audit log", "path", logs.AuditLogPath(), "error", err)
-		return logs.Page{}, false
+		if !errors.Is(err, os.ErrNotExist) {
+			data.LogError = err.Error()
+		}
+		return
 	}
-	return result, true
+	if tab != "logs" {
+		data.Detections, data.RecentLogs = result.Total, result.Entries
+		return
+	}
+	data.Logs = result.Entries
+	data.LogPage = result.Page
+	data.LogPages = result.Pages
+	data.LogPrevURL = logPageURL(q, result.Page-1)
+	data.LogNextURL = logPageURL(q, result.Page+1)
 }
 
 // buildPageData builds the data model of the active page. The logs view is
@@ -303,14 +370,12 @@ func buildPageData(r *http.Request, tab string, sites []*domain.Site) pageData {
 		Snapshots:    []files.BackupInfo{},
 	}
 
-	if tab == "logs" {
-		if result, ok := loadLogs(q); ok {
-			data.Logs = result.Entries
-			data.LogPage = result.Page
-			data.LogPages = result.Pages
-			data.LogPrevURL = logPageURL(q, result.Page-1)
-			data.LogNextURL = logPageURL(q, result.Page+1)
-		}
+	if tab == "logs" || tab == "overview" {
+		loadLogs(&data, q, tab)
+	}
+
+	if tab == "overview" {
+		data.Engine = caddy.EngineStatus()
 	}
 
 	data.CurrentSite = findSite(sites, q.Get("domain"))
@@ -325,6 +390,11 @@ func buildPageData(r *http.Request, tab string, sites []*domain.Site) pageData {
 		if rules, err := readIPRules(domainName); err == nil {
 			data.ActiveIPRules = rules
 		}
+	}
+
+	if tab == "sites" && data.CurrentSite != nil && data.CurrentSite.Mode != "" {
+		data.ExportCaddyfile = exportCaddyfile(data.WafConf, data.ActiveExclusions, data.IPRulesConf)
+		data.ExportHardened = exportHardened(data.CurrentSite.Mode, data.ActiveExclusions)
 	}
 
 	// The rollback tab is fed by the REAL snapshots of the domain (Phase 4);
@@ -385,6 +455,11 @@ func HandleIndex(w http.ResponseWriter, r *http.Request) {
 		data.Flash = flashMessage(key)
 		data.FlashType = flashType(key)
 	}
+	if escaped, ok := takeOneShotCookie(w, r, flashDetailCookie); ok {
+		if detail, err := url.QueryUnescape(escaped); err == nil {
+			data.FlashDetail = detail
+		}
+	}
 	if err := executePage(w, tab, data); err != nil {
 		slog.Error("error rendering page", "tab", tab, "error", err)
 		http.Error(w, "Internal error rendering the page", http.StatusInternalServerError)
@@ -424,6 +499,8 @@ func NewPagesMux() *http.ServeMux {
 	mux.HandleFunc("POST /sites/{domain}/mode", HandleFormSetMode)
 	mux.HandleFunc("POST /sites/{domain}/exclusions", HandleFormAddExclusion)
 	mux.HandleFunc("POST /sites/{domain}/iprules", HandleFormAddIPRule)
+	mux.HandleFunc("POST /sites/{domain}/exclusions/delete", HandleFormDeleteExclusion)
+	mux.HandleFunc("POST /sites/{domain}/iprules/delete", HandleFormDeleteIPRule)
 	mux.HandleFunc("POST /sites/{domain}/rollback", HandleFormRollback)
 	mux.HandleFunc("POST /logout", HandleLogout)
 	return mux

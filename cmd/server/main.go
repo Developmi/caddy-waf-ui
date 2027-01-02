@@ -30,6 +30,8 @@ func main() {
 
 // run wires configuration, logging, handlers and delegates serving to the provided runner.
 func run(serve func(*http.Server) error) error {
+	ui.Version = version
+
 	// 1. Initialize the foundations: structured JSON logger to stdout (NIST AU-12)
 	logs.Setup()
 
@@ -51,11 +53,24 @@ func buildHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/login", ratelimit.Login(public))
 	mux.Handle("/static/", http.StripPrefix("/static/", ui.StaticHandler()))
-	mux.Handle("/", pages)
+	mux.Handle("/", limitBearer(pages))
 	mux.Handle("/api/", api)
 	mux.Handle("/health", ui.HealthHandler())
 
 	return ui.SecurityHeaders(mux)
+}
+
+// limitBearer puts the API rate limit on page requests that try a token: the
+// pages accept Bearer too, and would otherwise allow unlimited guessing.
+func limitBearer(pages http.Handler) http.Handler {
+	limited := ratelimit.API(pages)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			limited.ServeHTTP(w, r)
+			return
+		}
+		pages.ServeHTTP(w, r)
+	})
 }
 
 // newServer builds the *http.Server with the SH-1 hardening limits:

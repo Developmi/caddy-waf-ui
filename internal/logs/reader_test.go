@@ -395,14 +395,31 @@ func TestNormalizeTimestamp(t *testing.T) {
 		unix int64
 		want string
 	}{
-		{"06/Aug/2026:14:23:11 +0000", 0, "2026-08-06T14:23:11Z"}, // Apache layout of Coraza
-		{"", 1786026367, "2026-08-06T14:26:07Z"},                  // unix_timestamp fallback
-		{"unknown-format", 0, "unknown-format"},                   // the raw value is preserved
-		{"", 0, ""},                                               // no data
+		{"06/Aug/2026:14:23:11 +0000", 0, "2026-08-06T14:23:11Z"},            // Apache layout of Coraza
+		{"", 1786026367, "2026-08-06T14:26:07Z"},                             // unix_timestamp fallback
+		{"2027/01/02 05:48:27", 1798868907062702140, "2027-01-02T05:48:27Z"}, // real Coraza v3: unix in ns
+		{"2027/01/02 05:48:27", 0, "2027-01-02T05:48:27Z"},                   // without unix_timestamp
+		{"unknown-format", 0, "unknown-format"},                              // the raw value is preserved
+		{"", 0, ""},                                                          // no data
 	}
 	for _, tc := range cases {
 		if got := normalizeTimestamp(tc.ts, tc.unix); got != tc.want {
 			t.Errorf("normalizeTimestamp(%q, %d): expected %q, got %q", tc.ts, tc.unix, tc.want, got)
 		}
+	}
+}
+
+// A real entry written by caddy-waf v3.10.0.
+func TestReadRealCorazaEntry(t *testing.T) {
+	page, err := Read("testdata/audit-coraza-v3.jsonl", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 1 {
+		t.Fatalf("expected 1 entry, got %d", page.Total)
+	}
+	got := page.Entries[0]
+	if got.Timestamp != "2027-01-02T05:48:27Z" || got.Action != "BLOCKED" || got.Client != "127.0.0.1" {
+		t.Errorf("unexpected entry: %+v", got)
 	}
 }

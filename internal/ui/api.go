@@ -81,6 +81,10 @@ func HandleSetMode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := service.UpdateWAFMode(domainName, req.Mode, clientIP(r)); err != nil {
+		if errors.Is(err, service.ErrNotImported) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		if errors.Is(err, service.ErrInvalidDomain) {
 			http.Error(w, "Invalid domain", http.StatusBadRequest)
 			return
@@ -112,7 +116,13 @@ func HandleSetExclusions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	rulesMu.Lock()
+	defer rulesMu.Unlock()
 	if err := service.UpdateExclusions(domainName, req.Exclusions, clientIP(r)); err != nil {
+		if errors.Is(err, service.ErrNotImported) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		if errors.Is(err, service.ErrInvalidDomain) {
 			http.Error(w, "Invalid domain", http.StatusBadRequest)
 			return
@@ -130,17 +140,36 @@ func HandleSetExclusions(w http.ResponseWriter, r *http.Request) {
 func HandleSetIPRules(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain")
 
-	var req iprules.IPRules
-	if err := decodeJSONBody(w, r, &req); err != nil {
+	var body struct {
+		iprules.IPRules
+		// ConfirmAllowlist acknowledges that the first allowlist entry
+		// blocks every other address.
+		ConfirmAllowlist bool `json:"confirm_allowlist"`
+	}
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		return
 	}
+	req := body.IPRules
 
 	if err := iprules.ValidateIPRules(req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
+	rulesMu.Lock()
+	defer rulesMu.Unlock()
+	if len(req.Allowlist) > 0 && !body.ConfirmAllowlist {
+		if current, err := readIPRules(domainName); err != nil || len(current.Allowlist) == 0 {
+			http.Error(w, "The first allowlist entry blocks every other address: send \"confirm_allowlist\": true", http.StatusBadRequest)
+			return
+		}
+	}
+
 	if err := service.UpdateIPRules(domainName, req, clientIP(r)); err != nil {
+		if errors.Is(err, service.ErrNotImported) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		if errors.Is(err, service.ErrInvalidDomain) {
 			http.Error(w, "Invalid domain", http.StatusBadRequest)
 			return
@@ -178,7 +207,13 @@ func HandleRollback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	rulesMu.Lock()
+	defer rulesMu.Unlock()
 	if err := service.Rollback(domainName, req.Backup, clientIP(r)); err != nil {
+		if errors.Is(err, service.ErrNotImported) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		if errors.Is(err, service.ErrInvalidDomain) {
 			http.Error(w, "Invalid domain", http.StatusBadRequest)
 			return

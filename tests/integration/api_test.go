@@ -29,6 +29,9 @@ func (s *adminStub) handler(t *testing.T) http.Handler {
 			w.Write([]byte(`{"srv0":{"routes":[{"match":[{"host":["example.com"]}]}]}}`))
 			return
 		}
+		if r.URL.Path == "/adapt" {
+			return
+		}
 		if r.Method != http.MethodPost || r.URL.Path != "/load" {
 			t.Errorf("the stub expected POST /load, received %s %s", r.Method, r.URL.Path)
 		}
@@ -53,7 +56,7 @@ func setupEnv(t *testing.T, admin *adminStub) http.Handler {
 	t.Setenv("CADDY_UI_BACKUP_DIR", backupDir)
 
 	caddyfile := filepath.Join(tmp, "Caddyfile")
-	if err := os.WriteFile(caddyfile, []byte("example.com {\n}\n"), 0600); err != nil {
+	if err := os.WriteFile(caddyfile, []byte("example.com {\n\timport /etc/caddy/ui-managed/ip-rules-wildcard_example_com.conf\n\timport /etc/caddy/ui-managed/waf-wildcard_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-example_com.conf\n\timport /etc/caddy/ui-managed/waf-example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-api_example_com.conf\n\timport /etc/caddy/ui-managed/waf-api_example_com.conf\n\timport /etc/caddy/ui-managed/ip-rules-test_com.conf\n\timport /etc/caddy/ui-managed/waf-test_com.conf\n}\n"), 0600); err != nil {
 		t.Fatalf("failed to write test Caddyfile: %v", err)
 	}
 	t.Setenv("CADDY_UI_CADDYFILE", caddyfile)

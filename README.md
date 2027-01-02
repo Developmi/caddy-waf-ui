@@ -57,10 +57,10 @@ Internet → Caddy (base Caddyfile, Ansible-owned, :ro)
 ### What you can do from the UI
 
 - Toggle `SecRuleEngine` per site (DetectionOnly / On / Off)
-- Add/remove CRS exclusions per site (by rule ID, tag, or URI+param)
+- Add/remove CRS exclusions per site (by rule ID or tag, optionally scoped to one query parameter)
 - Manage IP allowlist and denylist per site
 - View and search recent Coraza detection logs
-- Exclude rules from the per-domain exclusions page
+- Export a site as a standalone Caddyfile block, or as `hardened` `ingress.yml` keys
 - Rollback any site config to a previous snapshot
 
 ---
@@ -80,9 +80,37 @@ Internet → Caddy (base Caddyfile, Ansible-owned, :ro)
 
 > Three-repo deployment contract (mounts, admin API, per-slug imports, emergency/drift procedures): see [INTEGRATION.md](./INTEGRATION.md).
 
+### Try it from a clone
+
+The UI needs nothing but a Caddy running `caddy-waf` and a Caddyfile that imports its overlays. Save this as `Caddyfile` in the repository root:
+
+```caddyfile
+{
+	admin 0.0.0.0:2019
+	order coraza_waf first
+	auto_https disable_redirects
+}
+
+http://localhost {
+	import /etc/caddy/ui-managed/ip-rules-localhost.conf
+	import /etc/caddy/ui-managed/waf-localhost.conf
+	reverse_proxy example-app:80
+}
+```
+
+```bash
+export CADDY_UI_TOKEN="$(openssl rand -hex 32)"
+docker compose up -d --build
+echo "$CADDY_UI_TOKEN"   # sign in at http://127.0.0.1:8080
+```
+
+Pick a mode for `localhost`, then send `http://localhost/?q=<script>alert(1)</script>` and read the detection on the Overview. The Admin API stays on the compose network: never publish port 2019.
+
+## Add it to your own stack
+
 ### 1. Add the per-slug import directives to your Caddyfile
 
-In your `Caddyfile.j2` (Ansible template), add at the end of each **UI-managed** site block, in this order - `ip-rules` first, then `waf`:
+In your Caddyfile, add to each **UI-managed** site block, in this order - `ip-rules` first, then `waf`. The example below is an Ansible `Caddyfile.j2` template; a plain Caddyfile takes the literal file names, as above:
 
 ```caddyfile
 {{ svc.domain }} {
@@ -93,6 +121,22 @@ In your `Caddyfile.j2` (Ansible template), add at the end of each **UI-managed**
 ```
 
 Do **not** `import waf` in managed blocks (the overlay embeds its own `coraza_waf` - a second engine breaks the reload), and do **not** use a glob (`*.conf`): a specific import whose file is missing **hard-fails Caddy startup**, so Ansible must pre-create empty placeholder files before first boot. Exclusions are never imported from the Caddyfile - they enter via the Coraza internal `Include` inside the overlay. See [INTEGRATION.md](./INTEGRATION.md) §5 for the full contract.
+
+The UI refuses to change a site whose overlay the Caddyfile does not import, instead of reporting a success that changes nothing.
+
+**Behind a proxy or CDN**, IP rules match `client_ip`, so tell Caddy whom to trust, or every visitor looks like the proxy:
+
+```caddyfile
+{
+	servers {
+		trusted_proxies static private_ranges   # your proxy's ranges
+		trusted_proxies_strict                  # ignore values the visitor prepends
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
+```
+
+The UI reads the Coraza audit log as another user, and the `caddy-waf` image ships it owner-only: copy the `audit-log-init` service of [`docker-compose.yml`](./docker-compose.yml) too, which makes it `0640` for Caddy's group, and keep the `group_add` below.
 
 ### 2. Provide runtime variables (without hard dependency on .env)
 
@@ -112,13 +156,15 @@ export CADDY_ADMIN_URL="http://caddy-waf:2019"
 ```yaml
 # In your existing docker-compose.yml, add:
   caddy-waf-ui:
-    # Tag v1.4.10 exists, and the build workflow (build.yml) signs (keyless
+    # Tag v1.5.0 is published by the maintainer, and the build workflow (build.yml) signs (keyless
     # cosign) and publishes to ghcr.io/developmi/caddy-waf-ui whenever a v*
     # tag is pushed - publication is at the maintainer's discretion. Pin an
     # immutable digest in production (SECURITY.md: never `:latest`). Building
     # from source stays the dev path (same as this repo's docker-compose.yml).
     build: .
     container_name: caddy-waf-ui
+    group_add:
+      - "1337" # Caddy's group, to read the audit log
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
@@ -197,7 +243,7 @@ Request flow: `Browser → UI (rate limit + auth + CSRF) → internal/service ch
 
 ## 🐳 Docker deployment
 
-Multi-stage build (builder → runtime), non-root `uiuser` (UID 1000:1000), digest-pinned base images (`golang:1.27.5-alpine`, `alpine:3.25.1`) - never `:latest`. Tag `v1.4.10` exists, and the `build` workflow (`build.yml`) builds, scans, signs (keyless cosign), verifies, and publishes to `ghcr.io/developmi/caddy-waf-ui` **only when a `v*.*.*` tag is pushed** - the published image appears at the maintainer's discretion, not automatically. Until then, build from source:
+Multi-stage build (builder → runtime), non-root `uiuser` (UID 1000:1000), digest-pinned base images (`golang:1.27.5-alpine`, `alpine:3.25.1`) - never `:latest`. Tag `v1.5.0` is published by the maintainer, and the `build` workflow (`build.yml`) builds, scans, signs (keyless cosign), verifies, and publishes to `ghcr.io/developmi/caddy-waf-ui` **only when a `v*.*.*` tag is pushed** - the published image appears at the maintainer's discretion, not automatically. Until then, build from source:
 
 ```bash
 docker build -t caddy-waf-ui:local .
@@ -231,6 +277,7 @@ All configuration is via environment variables. No config file, no database.
 | `CADDY_UI_BACKUP_DIR` | | `/backups` | Path inside container for snapshots |
 | `CADDY_UI_BACKUP_KEEP` | | `10` | Number of snapshots to retain per domain |
 | `CADDY_UI_BIND` | | `0.0.0.0:8080` | UI listen address |
+| `CADDY_UI_SESSION_TIMEOUT` | | `15m` | Browser sessions end after this much inactivity (Go duration) |
 | `CADDY_UI_LOG_LEVEL` | | `info` | Log verbosity: `debug`, `info`, `warn`, `error` |
 | `CADDY_UI_AUDIT_LOG` | | `/data/logs/coraza-audit.log` | Coraza audit log path read by the log viewer |
 
@@ -273,23 +320,25 @@ CADDY_UI_BIND=0.0.0.0:8080
 CADDY_UI_LOG_LEVEL=info
 # Coraza audit log path read by the log viewer
 CADDY_UI_AUDIT_LOG=/data/logs/coraza-audit.log
+# Browser sessions end after this much inactivity
+CADDY_UI_SESSION_TIMEOUT=15m
 
 # --- Compose stack (optional - consumed by docker-compose.yml for caddy-waf) ---
 ACME_EMAIL=admin@example.com
 SITE_ADDRESS=localhost
 BACKEND_UPSTREAM=example-app:80
 CADDY_WAF_IMAGE=ghcr.io/developmi/caddy-waf:v3.10.0@sha256:23ae701ff04ae23dc69939d4f549c8751ca35fc52a0b2f97915e994b6f1dbab2
-EXAMPLE_APP_IMAGE=alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 ```
 
 ---
 
 ## 🧪 Tests
 
-Unit tests cover the service chain, overlay generation, auth (constant-time compare, sessions, CSRF), the Caddy Admin client (including read-back verification), atomic file writes, snapshot retention, and the audit-log reader. Integration tests in `tests/integration/` exercise the REST API and SSR pages against a live stack.
+Unit tests cover the service chain, overlay generation, auth (constant-time compare, sessions, CSRF), the Caddy Admin client (including read-back verification), atomic file writes, snapshot retention, and the audit-log reader. Integration tests in `tests/integration/` exercise the REST API and SSR pages against a stub Admin API, and `tests/e2e/` drives the UI against a real `caddy-waf` container (`make test-e2e`, needs Docker).
 
 ```bash
 make test                  # full test suite (fmt, vet, lint, vuln, race, fuzz, coverage gate, integration)
+make test-e2e              # end-to-end against a real caddy-waf container
 make test-race             # unit tests with race detector
 make test-fuzz             # native Go fuzzing suite (slug validation & audit log parsing)
 make test-coverage-gate    # strict coverage verification (fails if statement coverage < 85%)
@@ -297,7 +346,7 @@ make test-coverage         # HTML/summary test coverage report
 make release-ready         # full pre-release gate (doctor, check, test-security)
 ```
 
-> CI runs three workflows on every PR: **lint** (`make lint`), **test** (`make test` + compose validation), and **build** (multi-arch build + `make test-security` Trivy gate with SARIF artifacts). [Dependabot](.github/dependabot.yml) keeps gomod, uv, Docker, Docker Compose, and GitHub Actions dependencies up to date (weekly, `chore(deps):` commits). On `v*.*.*` tag pushes, `build.yml` pushes by digest, gates with `make scan-image`, signs with keyless Cosign + `cosign verify`, attaches CycloneDX SBOM and SLSA provenance, and only then creates release tags.
+> CI runs three workflows on every PR: **lint** (`make lint`), **test** (`make test`, `make test-e2e` and compose validation), and **build** (multi-arch build + `make test-security` Trivy gate with SARIF artifacts). [Dependabot](.github/dependabot.yml) keeps gomod, uv, Docker, Docker Compose, and GitHub Actions dependencies up to date (weekly, `chore(deps):` commits). On `v*.*.*` tag pushes, `build.yml` pushes by digest, gates with `make scan-image`, signs with keyless Cosign + `cosign verify`, attaches CycloneDX SBOM and SLSA provenance, and only then creates release tags.
 
 ---
 
@@ -322,11 +371,12 @@ coraza_waf {
         Include /etc/caddy/owasp-crs/crs-setup.conf
         Include /etc/caddy/owasp-crs/rules/*.conf
         SecRuleEngine On
+        # exclusions sha256:e3b0c44298fc1c14
         Include /etc/caddy/ui-managed/exclusions-api_example_com.conf
         SecAuditEngine RelevantOnly
         SecAuditLog /data/logs/coraza-audit.log
         SecAuditLogFormat JSON
-        SecAuditLogParts ABCDEFGHIJKZ
+        SecAuditLogParts ABDFHKZ
     `
 }
 ```
@@ -335,39 +385,38 @@ The overlay is an inline `coraza_waf { ... }` block (no named snippet wrapper), 
 
 ### CRS Exclusions (per site)
 
-Exclusions are written to `/ui-managed/exclusions-{domain}.conf`. Three operation types are supported: by rule ID, by tag, and by URI + parameter.
+Exclusions are written to `/ui-managed/exclusions-{domain}.conf`, by rule ID or by tag, for the whole site or for one query parameter:
 
 ```
-# By rule ID
 SecRuleRemoveById 941100
-
-# By tag
 SecRuleRemoveByTag "attack-xss"
-
-# By URI + parameter
-SecRule REQUEST_URI "@beginsWith /api/v1/content" \
-    "id:9000001,phase:2,pass,nolog,ctl:ruleRemoveTargetById=942100;ARGS:body"
+SecRuleUpdateTargetById 942100 "!ARGS:q"
+SecRuleUpdateTargetByTag "attack-xss" "!ARGS:html"
 ```
 
-Exclusions are managed on the per-domain **exclusions page** - a catalog of common OWASP CRS rules plus a custom directive form, submitted via `POST /sites/{domain}/exclusions` (by rule ID, tag, or URI + parameter).
+Apply a WAF mode to the site first: the exclusions are loaded by the WAF overlay. The per-domain **exclusions page** offers a catalog of common CRS rules by ID; tags are set through the API. Every entry can be removed again. One attack usually matches several rules, so excluding a single ID may not be enough: the log viewer shows which rule still fires.
+
+Caddy reuses a WAF whose directives did not change, so the UI writes a digest of the exclusions next to their `Include` in the WAF overlay.
 
 ### IP Rules (per site)
 
-Written to `/ui-managed/ip-rules-{domain}.conf`. Processed by Caddy before WAF - zero WAF overhead on blocked traffic.
+Written to `/ui-managed/ip-rules-{domain}.conf`. They match the visitor address (`client_ip`) and answer `401` before the WAF runs:
 
 ```caddyfile
 # Denylist
 @ip_deny_api_example_com {
-    remote_ip 1.2.3.4/32 10.0.0.0/8
+    client_ip 198.51.100.7/32 192.0.2.0/24
 }
-abort @ip_deny_api_example_com
+redir @ip_deny_api_example_com /blocked 401
 
-# Allowlist (if set, all other IPs are denied)
+# Allowlist (if set, all other addresses are denied)
 @ip_allow_api_example_com {
-    not remote_ip 203.0.113.0/24 198.51.100.5/32
+    not client_ip 203.0.113.0/24
 }
-abort @ip_allow_api_example_com
+redir @ip_allow_api_example_com /blocked 401
 ```
+
+`redir` rather than `abort` because Caddy runs `handle` blocks before `abort`. The first allowlist entry needs a confirmation (`"confirm_allowlist": true` in the API). Files written by earlier versions are upgraded on rollback and on the next change.
 
 ### Log Viewer
 
@@ -452,8 +501,8 @@ Before every write, the UI snapshots the current state:
 
 ```
 /backups/{domain}/
-    ├── 2026-07-22T14-00-00Z.conf
-    ├── 2026-07-22T13-45-00Z.conf
+    ├── 2026-07-22T14-00-00Z.waf.conf
+    ├── 2026-07-22T13-45-00Z.ip-rules.conf
     └── ... (up to CADDY_UI_BACKUP_KEEP snapshots)
 ```
 
@@ -472,7 +521,7 @@ The product evolution, milestone breakdown (from `v1.0.0` foundation to `v3.0.0`
 
 | Horizon | Primary Focus | Reference |
 |---|---|---|
-| **v1.x** | Core UI sidecar, NIST hardening, wildcard domains, and operational log rotation | [ROADMAP.md#v140--operational-reliability--data-mobility](./ROADMAP.md#v140--operational-reliability--data-mobility) |
+| **v1.x** | Core UI sidecar, NIST hardening, wildcard domains, and safe changes and configuration export | [ROADMAP.md#-upcoming-milestones](./ROADMAP.md#-upcoming-milestones) |
 | **v2.x** | Granular Coraza Paranoia Level tuning, CIDR radix matching, security dashboard | [ROADMAP.md#v200--granular-waf--coraza-engine-tuning](./ROADMAP.md#v200--granular-waf--coraza-engine-tuning) |
 | **v3.x** | Ansible YAML export, Vault integration, and Admin API mTLS authentication | [ROADMAP.md#v300--enterprise-iac--automation](./ROADMAP.md#v300--enterprise-iac--automation) |
 

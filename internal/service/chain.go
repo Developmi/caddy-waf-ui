@@ -97,6 +97,11 @@ func runChain(domainName, remoteIP string, opts chainOpts) error {
 	chainMu.Lock()
 	defer chainMu.Unlock()
 
+	if err := requireImport(domainName, opts.fileType); err != nil {
+		logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, err.Error())
+		return err
+	}
+
 	previous, existed, err := readPreviousState(opts.confPath)
 	if err != nil {
 		logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "read error: "+err.Error())
@@ -112,8 +117,21 @@ func runChain(domainName, remoteIP string, opts chainOpts) error {
 		return err
 	}
 
-	if err := caddy.Reload(); err != nil {
-		restoreErr := restoreState(opts.confPath, previous, existed)
+	unstamp := func() error { return nil }
+	if opts.fileType != files.FileTypeIPRules {
+		unstamp, err = stampExclusions(files.WAFConfigPath(config.ManagedDir(), domainName),
+			files.ExclusionsConfigPath(config.ManagedDir(), domainName))
+	}
+
+	// Preflight first: what Caddy cannot parse never reaches /load.
+	if err == nil {
+		err = caddy.Preflight(opts.confPath)
+	}
+	if err == nil {
+		err = caddy.Reload()
+	}
+	if err != nil {
+		restoreErr := errors.Join(unstamp(), restoreState(opts.confPath, previous, existed))
 		reloadStatus := fmt.Sprintf("failed: %v", err)
 		if restoreErr != nil {
 			reloadStatus = fmt.Sprintf("failed: %v (restore error: %v)", err, restoreErr)
@@ -159,6 +177,12 @@ func UpdateWAFMode(domainName string, mode domain.WAFMode, remoteIP string) erro
 		if err != nil {
 			logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "generate error: "+err.Error())
 			return fmt.Errorf("error generating configuration: %w", err)
+		}
+		// The WAF block includes the exclusions file: Coraza rejects the reload
+		// when it is missing, which is the case until the first exclusion.
+		if err := ensureFile(files.ExclusionsConfigPath(config.ManagedDir(), domainName)); err != nil {
+			logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "write error: "+err.Error())
+			return fmt.Errorf("error writing configuration: %w", err)
 		}
 		if err := files.AtomicWrite(opts.confPath, snippet); err != nil {
 			logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "write error: "+err.Error())
@@ -280,13 +304,32 @@ func Rollback(domainName, backupID, remoteIP string) error {
 		from:            backupID,
 		to:              fileType,
 	}
+	// Read before the chain runs: its own backup may prune this snapshot.
+	content, readErr := files.ReadBackup(domainName, backupID)
 	opts.mutate = func() error {
-		// Restore the bytes of the chosen snapshot over the overlay (bytes → conf).
-		if err := files.RestoreBackup(domainName, backupID); err != nil {
+		err := readErr
+		if err == nil {
+			switch fileType {
+			case files.FileTypeIPRules:
+				content = iprules.Migrate(content)
+			case files.FileTypeExclusions:
+				content = waf.MigrateExclusions(content)
+			}
+			err = files.AtomicWrite(confPath, content)
+		}
+		if err != nil {
 			logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "restore error: "+err.Error())
 			return fmt.Errorf("error restoring snapshot: %w", err)
 		}
 		return nil
 	}
 	return runChain(domainName, remoteIP, opts)
+}
+
+// ensureFile creates an empty overlay file if there is none.
+func ensureFile(path string) error {
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		return err
+	}
+	return files.AtomicWrite(path, nil)
 }

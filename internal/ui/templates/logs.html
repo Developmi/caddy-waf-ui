@@ -4,7 +4,7 @@
   <div>
     <h1 class="banner-title banner-title-base">📊 Coraza Audit Log Inspector</h1>
     <p class="banner-sub">
-      Recent security event entries from <code>/data/logs/coraza-audit.log</code>
+      Recent security event entries from <code>{{ auditLog }}</code>
     </p>
   </div>
 
@@ -30,6 +30,9 @@
 </div>
 
 <!-- Log Table -->
+{{ if .LogError }}
+<div class="top-banner top-banner--fail" role="alert">The audit log could not be read: <code>{{ .LogError }}</code>. The UI user needs read access to it.</div>
+{{ end }}
 <div class="card-box">
   <div class="table-scroll">
     <table class="table-compact u-text-md">
@@ -47,7 +50,7 @@
           {{ range .Logs }}
             <tr>
               <td class="cell-mono-muted">
-                {{ date .Timestamp "2006-01-02 15:04:05" }}
+                {{ datetime .Timestamp }}
               </td>
               <td>
                 <span class="{{ if eq .Action "BLOCKED" }}badge-deny{{ else }}badge-detect{{ end }}">

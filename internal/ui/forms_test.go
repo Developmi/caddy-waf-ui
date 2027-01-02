@@ -251,6 +251,7 @@ func TestHandleFormAddExclusionReadErrorFlashError(t *testing.T) {
 // state → 303 flash=success (PRG).
 func TestHandleFormAddExclusionSuccess(t *testing.T) {
 	setupUIEnv(t)
+	includeExclusions(t)
 	mux := NewPagesMux()
 
 	rec := formPost(t, mux, "/sites/example.com/exclusions", url.Values{"ruleId": {"941100"}, "param": {"q"}})
@@ -265,7 +266,7 @@ func TestHandleFormAddExclusionSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the overlay was not written: %v", err)
 	}
-	if !strings.Contains(string(overlay), "ARGS:q") || !strings.Contains(string(overlay), "9000001") {
+	if !strings.Contains(string(overlay), "ARGS:q") {
 		t.Errorf("the overlay does not contain the targeted exclusion:\n%s", overlay)
 	}
 }
@@ -384,5 +385,75 @@ func TestHandleFormRollbackInvalidSnapshotFlashError(t *testing.T) {
 	}
 	if string(overlay) != "current state" {
 		t.Errorf("an invalid snapshot must not mutate the overlay: %q", overlay)
+	}
+}
+
+// A first allowlist entry blocks every other address, so it needs an explicit
+// confirmation; the reason for a refusal must reach the operator.
+func TestHandleFormAddIPRuleFirstAllowNeedsConfirmation(t *testing.T) {
+	setupUIEnv(t)
+	mux := NewPagesMux()
+	path := "/sites/example.com/iprules"
+	overlay := filepath.Join(os.Getenv("CADDY_UI_MANAGED_DIR"), "ip-rules-example_com.conf")
+	form := url.Values{"cidr": {"198.51.100.1"}, "action": {"ALLOW"}}
+
+	rec := formPost(t, mux, path, form)
+	if !strings.Contains(rec.Header().Get("Location"), "flash=error") {
+		t.Fatalf("expected flash=error, got %q", rec.Header().Get("Location"))
+	}
+	if !strings.Contains(rec.Header().Get("Set-Cookie"), flashDetailCookie+"=") {
+		t.Errorf("the refusal reason must be carried to the page: %q", rec.Header().Get("Set-Cookie"))
+	}
+	if _, err := os.Stat(overlay); !os.IsNotExist(err) {
+		t.Fatalf("an unconfirmed allowlist must not write anything")
+	}
+
+	form.Set("confirmAllowlist", "yes")
+	if rec := formPost(t, mux, path, form); !strings.Contains(rec.Header().Get("Location"), "flash=success") {
+		t.Fatalf("confirmed: expected success, got %q", rec.Header().Get("Location"))
+	}
+
+	second := url.Values{"cidr": {"198.51.100.2"}, "action": {"ALLOW"}}
+	if rec := formPost(t, mux, path, second); !strings.Contains(rec.Header().Get("Location"), "flash=success") {
+		t.Errorf("adding to an existing allowlist needs no confirmation, got %q", rec.Header().Get("Location"))
+	}
+}
+
+// A rule added from the UI can be removed from it: exactly that one.
+func TestHandleFormDeleteRules(t *testing.T) {
+	setupUIEnv(t)
+	includeExclusions(t)
+	mux := NewPagesMux()
+	dir := os.Getenv("CADDY_UI_MANAGED_DIR")
+	post := func(path string, form url.Values, want string) {
+		t.Helper()
+		if rec := formPost(t, mux, path, form); !strings.Contains(rec.Header().Get("Location"), "flash="+want) {
+			t.Fatalf("%s %v: expected %s, got %q", path, form, want, rec.Header().Get("Location"))
+		}
+	}
+	read := func(name string) string {
+		t.Helper()
+		content, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(content)
+	}
+
+	rules := "/sites/example.com/iprules"
+	post(rules, url.Values{"cidr": {"203.0.113.7"}, "action": {"DENY"}}, "success")
+	post(rules, url.Values{"cidr": {"203.0.113.8"}, "action": {"DENY"}}, "success")
+	post(rules+"/delete", url.Values{"cidr": {"203.0.113.7/32"}, "action": {"DENY"}}, "success")
+	if got := read("ip-rules-example_com.conf"); strings.Contains(got, "203.0.113.7/32") || !strings.Contains(got, "203.0.113.8/32") {
+		t.Errorf("wrong rule removed:\n%s", got)
+	}
+	post(rules+"/delete", url.Values{"cidr": {"192.0.2.1/32"}, "action": {"DENY"}}, "error")
+
+	exclusions := "/sites/example.com/exclusions"
+	post(exclusions, url.Values{"ruleId": {"942100"}}, "success")
+	post(exclusions, url.Values{"ruleId": {"942100"}, "param": {"q"}}, "success")
+	post(exclusions+"/delete", url.Values{"type": {"id"}, "value": {"942100"}}, "success")
+	if got := read("exclusions-example_com.conf"); strings.Contains(got, "SecRuleRemoveById 942100") || !strings.Contains(got, `SecRuleUpdateTargetById 942100 "!ARGS:q"`) {
+		t.Errorf("wrong exclusion removed:\n%s", got)
 	}
 }

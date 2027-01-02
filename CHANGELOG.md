@@ -6,6 +6,48 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 
 ---
 
+## [1.5.0] - 2027-01-02
+
+### Upgrade notes
+
+* A site whose overlay the Caddyfile does not import is now refused.
+* The first allowlist entry through the API needs `"confirm_allowlist": true`.
+* Signing out ends every browser session; sessions also end after 15 minutes without requests, and on restart.
+* Stacks that share `caddy_data` with the UI need the `audit-log-init` service and `group_add: ["1337"]` on the UI.
+* Behind a proxy, set `trusted_proxies` so IP rules see the visitor.
+* Parameter exclusions saved by earlier versions never took effect. They do from the next change or rollback of that site, and exports already write them in the effective form: review them.
+* `EXAMPLE_APP_IMAGE` is no longer read.
+
+### Added
+
+* Export of a site as a standalone Caddyfile block or as `hardened` `ingress.yml` keys.
+* Removal of single exclusions and IP rules.
+* Preflight of every change with the Admin API `/adapt`, and a warning when Caddy has no WAF engine.
+* Session inactivity timeout (`CADDY_UI_SESSION_TIMEOUT`).
+* Detections, recent entries and the reported rule set on the Overview.
+* `make test-e2e`: end-to-end tests against a real `caddy-waf`, also in CI.
+
+### Fixed
+
+* Saved exclusions now reach the running WAF, and parameter-scoped ones take effect.
+* IP rules match the visitor behind a proxy and block sites that use `handle`.
+* Detections show up: readable audit log in the compose stack, Coraza's real timestamp format.
+* Sites on non-default ports no longer have every change reverted.
+* Concurrent rule changes no longer drop each other, and two changes within a second keep both snapshots.
+* Version and paths on screen come from the build and the configuration.
+* Rolling back to the oldest snapshot works, legacy exclusions are upgraded on rollback, a commented import no longer counts, and exclusions are refused until the site has a WAF mode.
+* The healthcheck probes the bound address.
+* The compose example backend starts; stylesheet icons are no longer blocked by the CSP.
+
+### Security
+
+* Audit log entries no longer include request bodies.
+* The CSRF token is only read from the request body.
+* Token guessing on page routes is rate limited, and a logout cannot be outlived by a concurrent renewal.
+* Golang builder image digest refreshed.
+
+---
+
 ## [1.4.10] - 2026-12-26
 
 ### Changed
@@ -270,6 +312,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 * **Hardened UI Container**: Read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, tmpfs `/tmp`, and OCI labels. Pipeline Trivy scans now include `secret` and `misconfig`.
 * **Authentication & CSRF**: Cookie-session login (HttpOnly, Secure, SameSite=Strict) and HMAC-CSRF double-submit protection on every form. API uses constant-time Bearer token comparison.
 
+[1.5.0]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.10...v1.5.0
 [1.4.10]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.9...v1.4.10
 [1.4.9]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.8...v1.4.9
 [1.4.8]: https://github.com/developmi/caddy-waf-ui/compare/v1.4.7...v1.4.8

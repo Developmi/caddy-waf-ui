@@ -8,7 +8,7 @@
         {{ if .CurrentSite.Degraded }}<span class="badge-degraded" title="Unknown mode in overlay header - displayed mode may differ from the state loaded in Caddy" aria-label="Degraded">degraded</span>{{ end }}
       </h1>
       <p class="banner-sub">
-        Generates <code>/etc/caddy/ui-managed/waf-{{ slug .CurrentSite.Domain }}.conf</code>
+        Generates <code>{{ includeDir }}/waf-{{ slug .CurrentSite.Domain }}.conf</code>
       </p>
     </div>
 
@@ -34,6 +34,9 @@
         SecRuleEngine Mode
       </h2>
 
+      {{ if eq .CurrentSite.Mode "" }}
+      <p class="u-text-danger">Not configured yet: this site has no WAF directives. Apply a mode to protect it.</p>
+      {{ end }}
       <form method="POST" action="/sites/{{ .CurrentSite.Domain }}/mode" data-confirm-off="Switch the WAF mode for {{ .CurrentSite.Domain }} to Off? All rule evaluation will be bypassed for this domain.">
         <input type="hidden" name="csrf" value="{{ .CSRF }}">
         <input type="hidden" name="domain" value="{{ .CurrentSite.Domain }}">
@@ -95,16 +98,28 @@
         {{ end }}
       </div>
       <footer class="code-footer">
-        ℹ️ Imported per slug by managed site blocks: <code>import /etc/caddy/ui-managed/waf-{{ slug .CurrentSite.Domain }}.conf</code> (after <code>ip-rules-{{ slug .CurrentSite.Domain }}.conf</code>).
+        ℹ️ Imported per slug by managed site blocks: <code>import {{ includeDir }}/waf-{{ slug .CurrentSite.Domain }}.conf</code> (after <code>ip-rules-{{ slug .CurrentSite.Domain }}.conf</code>).
       </footer>
     </div>
   </div>
 
 </div>
-{{ else }}
+
+{{ if .ExportCaddyfile }}
 <div class="card-box card-box--padded">
-  <h1 class="banner-title">No Managed Domains</h1>
-  <p class="card-box-empty">No managed domains registered yet.</p>
+  <h2 class="card-title card-title-spaced">Export as code</h2>
+  <p class="u-text-muted">Read-only copy of what this site runs now. The UI writes nothing outside its overlays.</p>
+  <h3>Caddyfile</h3>
+  <p class="u-text-muted">Paste it in the site block and remove the two <code>import</code> lines of the site.</p>
+  <div class="code-view"><pre><code id="export-caddyfile">{{ .ExportCaddyfile }}</code></pre></div>
+  <details>
+    <summary>hardened (<code>ingress.yml</code>)</summary>
+    <div class="code-view"><pre><code id="export-hardened">{{ .ExportHardened }}</code></pre></div>
+    <p class="u-text-muted">Put these keys on the service of {{ .CurrentSite.Domain }}. The security profile must import the WAF.{{ if or .ActiveIPRules.Denylist .ActiveIPRules.Allowlist }} <strong>IP rules are not included: ingress.yml has no field for them.</strong>{{ end }}</p>
+  </details>
 </div>
+{{ end }}
+{{ else }}
+{{ template "nosites" . }}
 {{ end }}
 {{end}}

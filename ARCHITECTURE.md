@@ -391,7 +391,7 @@ Every action emitted to stdout as JSON:
 
 ### ADR-005 - IP rules at Caddy layer, not Coraza
 
-**Decision:** IP allowlist/denylist uses Caddy native `remote_ip` matchers, not Coraza `SecRule REMOTE_ADDR`.
+**Decision:** IP allowlist/denylist uses Caddy native `client_ip` matchers, not Coraza `SecRule REMOTE_ADDR`, and answers with `redir ... 401`: `remote_ip` is the proxy behind a CDN, and Caddy runs `handle` before `abort`, so an `abort` never fired on sites with `handle` blocks.
 
 **Rationale:** Caddy evaluates matchers before routing - blocked IPs never reach the WAF engine, incurring zero Coraza overhead. Caddy matchers also support CIDR notation natively and are simpler to audit.
 
