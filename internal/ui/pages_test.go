@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/developmi/caddy-waf-ui/internal/domain"
 	"github.com/developmi/caddy-waf-ui/internal/logs"
@@ -440,5 +441,49 @@ func TestLoadLogsSuccessPopulatesEntries(t *testing.T) {
 	}
 	if data.LogPages < 1 {
 		t.Errorf("with entries there must be at least 1 page, got %d", data.LogPages)
+	}
+}
+
+// The overview reads the audit log too, with fewer entries than it can list.
+func TestOverviewShowsDetections(t *testing.T) {
+	t.Setenv("CADDY_UI_AUDIT_LOG", filepath.Join("..", "logs", "testdata", "audit-coraza-v3.jsonl"))
+	t.Setenv("CADDY_UI_MANAGED_DIR", t.TempDir())
+	t.Setenv("CADDY_UI_BACKUP_DIR", t.TempDir())
+
+	rec := httptest.NewRecorder()
+	HandleIndex(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, `<div class="value" id="detections">1</div>`) {
+		t.Fatalf("expected 1 detection, got %d:\n%s", rec.Code, body)
+	}
+	if !strings.Contains(body, "Client: 127.0.0.1") || !strings.Contains(body, "</html>") {
+		t.Errorf("the recent entry or the end of the page is missing:\n%s", body)
+	}
+}
+
+// An unreadable log must not look like a quiet one.
+func TestOverviewAndLogsShowReadError(t *testing.T) {
+	t.Setenv("CADDY_UI_AUDIT_LOG", t.TempDir())
+	t.Setenv("CADDY_UI_MANAGED_DIR", t.TempDir())
+	t.Setenv("CADDY_UI_BACKUP_DIR", t.TempDir())
+
+	for _, target := range []string{"/", "/?tab=logs"} {
+		rec := httptest.NewRecorder()
+		HandleIndex(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		if !strings.Contains(rec.Body.String(), "The audit log could not be read") {
+			t.Errorf("%s: the read error is not shown", target)
+		}
+	}
+}
+
+func TestDateShowsZone(t *testing.T) {
+	format := funcMap["date"].(func(any, string) string)
+	prev := time.Local
+	time.Local = time.FixedZone("-05", -5*3600)
+	defer func() { time.Local = prev }()
+
+	if got := format("2027-01-02T05:48:27Z", dateTimeLayout); got != "2027-01-02 00:48:27 -05" {
+		t.Errorf("got %q", got)
 	}
 }

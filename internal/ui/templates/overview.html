@@ -20,7 +20,7 @@
       <h2 class="banner-title banner-title-sm">✅ Reload read-back verified</h2>
       <p class="banner-sub">
         The admin API confirmed the applied configuration: <code>{{ .Readback.Servers }}</code> server(s) live.
-        {{ if not .Readback.CheckedAt.IsZero }}Checked at <code>{{ date .Readback.CheckedAt "2006-01-02 15:04:05" }}</code>.{{ end }}
+        {{ if not .Readback.CheckedAt.IsZero }}Checked at <code>{{ datetime .Readback.CheckedAt }}</code>.{{ end }}
       </p>
     </div>
   </div>
@@ -33,7 +33,7 @@
       <p class="banner-sub banner-sub-danger">
         {{ .Readback.Err }}
         {{ if .Readback.Missing }}Missing host(s): <code>{{ range .Readback.Missing }}{{ . }} {{ end }}</code>{{ end }}
-        {{ if not .Readback.CheckedAt.IsZero }}Checked at <code>{{ date .Readback.CheckedAt "2006-01-02 15:04:05" }}</code>.{{ end }}
+        {{ if not .Readback.CheckedAt.IsZero }}Checked at <code>{{ datetime .Readback.CheckedAt }}</code>.{{ end }}
         Changes are rolled back by the service layer; review the service logs.
       </p>
     </div>
@@ -68,8 +68,8 @@
 
   <div class="metric-card">
     <h2>Coraza Detections</h2>
-    <div class="value">{{ len .Logs }}</div>
-    <div class="u-text-sm u-text-muted">From the Coraza audit log</div>
+    <div class="value" id="detections">{{ .Detections }}</div>
+    <div class="u-text-sm u-text-muted">In the last {{ .LogWindowMiB }} MiB of the Coraza audit log</div>
   </div>
 </div>
 
@@ -112,7 +112,7 @@
               </form>
             </td>
             <td class="u-mono u-text-muted">
-              {{ if not .Updated.IsZero }}{{ date .Updated "2006-01-02 15:04" }}{{ end }}
+              {{ if not .Updated.IsZero }}{{ minute .Updated }}{{ end }}
             </td>
             <td class="u-text-right">
               <a href="?tab=sites&domain={{ .Domain }}" class="btn-link">WAF Conf</a>
@@ -143,8 +143,10 @@
   </div>
 
   <div class="card-box-body u-flex u-col u-gap">
-    {{ if .Logs }}
-      {{ range slice .Logs 0 4 }}
+    {{ if .LogError }}
+      <p class="card-box-empty u-text-danger" role="alert">The audit log could not be read: <code>{{ .LogError }}</code></p>
+    {{ else if .RecentLogs }}
+      {{ range .RecentLogs }}
         <div class="log-entry {{ if eq .Action "BLOCKED" }}log-entry--blocked{{ else }}log-entry--detected{{ end }}">
           <div>
             <span class="{{ if eq .Action "BLOCKED" }}badge-deny{{ else }}badge-detect{{ end }}">{{ .Action }}</span>
@@ -152,7 +154,7 @@
             <span class="log-entry-uri">{{ .URI }}</span>
           </div>
           <div class="u-text-faint">
-            Client: {{ .Client }}
+            {{ datetime .Timestamp }} • Client: {{ .Client }}
           </div>
         </div>
       {{ end }}
