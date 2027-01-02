@@ -35,8 +35,8 @@ func TestLoginSetsSessionCookieFlags(t *testing.T) {
 	}
 
 	c := cookieSesion(t, rec)
-	if c.Value != "super-secret-token" {
-		t.Errorf("the cookie must carry the token, got %q", c.Value)
+	if strings.Contains(c.Value, "super-secret-token") {
+		t.Errorf("the cookie must not carry the raw token, got %q", c.Value)
 	}
 	if !c.HttpOnly {
 		t.Error("the session cookie must be HttpOnly")
@@ -50,8 +50,8 @@ func TestLoginSetsSessionCookieFlags(t *testing.T) {
 	if c.Path != "/" {
 		t.Errorf("the cookie must have Path=/, got %q", c.Path)
 	}
-	if c.MaxAge != 43200 {
-		t.Errorf("the session cookie must expire after 12h (Max-Age=43200, SC-1), got %d", c.MaxAge)
+	if c.MaxAge != 900 {
+		t.Errorf("the session cookie must expire after 15m of inactivity, got %d", c.MaxAge)
 	}
 }
 
@@ -95,7 +95,7 @@ func TestSessionAcceptsValidCookie(t *testing.T) {
 	t.Setenv("CADDY_UI_TOKEN", "super-secret-token")
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "super-secret-token", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: NewSessionValue(), HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 	rec := httptest.NewRecorder()
 	Session(okHandler).ServeHTTP(rec, req)
 
@@ -246,5 +246,51 @@ func TestCSRFValueRequiresToken(t *testing.T) {
 
 	if _, err := CSRFValue(); err == nil {
 		t.Error("with no token configured, CSRFValue must return an error")
+	}
+}
+
+func sessionStatus(value string) (int, []*http.Cookie) {
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: value})
+	rec := httptest.NewRecorder()
+	Session(okHandler).ServeHTTP(rec, req)
+	return rec.Code, rec.Result().Cookies()
+}
+
+// The server enforces the inactivity limit: an old, forged or raw-token cookie
+// is rejected, and each accepted request renews the window.
+func TestSessionExpiresAfterInactivity(t *testing.T) {
+	t.Setenv("CADDY_UI_TOKEN", "super-secret-token")
+	t.Setenv("CADDY_UI_SESSION_TIMEOUT", "2m")
+
+	prev := now
+	defer func() { now = prev }()
+	start := prev()
+	now = func() time.Time { return start }
+	value := NewSessionValue()
+
+	now = func() time.Time { return start.Add(90 * time.Second) }
+	code, cookies := sessionStatus(value)
+	if code != http.StatusOK || len(cookies) != 1 || cookies[0].Value == value || cookies[0].MaxAge != 120 {
+		t.Fatalf("active session must pass and be renewed, got %d %+v", code, cookies)
+	}
+	renewed := cookies[0].Value
+
+	now = func() time.Time { return start.Add(3 * time.Minute) }
+	if code, _ := sessionStatus(value); code != http.StatusFound {
+		t.Errorf("expired session: expected 302, got %d", code)
+	}
+	if code, _ := sessionStatus(renewed); code != http.StatusOK {
+		t.Errorf("renewed session must still pass, got %d", code)
+	}
+	expiry, mac, _ := strings.Cut(renewed, ".")
+	for _, forged := range []string{expiry + "0." + mac, "super-secret-token", expiry + ".", ".", ""} {
+		if code, _ := sessionStatus(forged); code != http.StatusFound {
+			t.Errorf("forged cookie %q: expected 302, got %d", forged, code)
+		}
+	}
+	t.Setenv("CADDY_UI_TOKEN", "rotated-token")
+	if code, _ := sessionStatus(renewed); code != http.StatusFound {
+		t.Errorf("a token rotation must end the session, got %d", code)
 	}
 }

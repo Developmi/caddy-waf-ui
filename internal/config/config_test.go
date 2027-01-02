@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/developmi/caddy-waf-ui/internal/config"
 )
@@ -103,5 +104,14 @@ func TestBackupKeepInvalidValues(t *testing.T) {
 				t.Errorf("BackupKeep for %q = %d, expected default 10", val, keep)
 			}
 		})
+	}
+}
+
+func TestSessionTimeout(t *testing.T) {
+	for value, want := range map[string]time.Duration{"": 15 * time.Minute, "5m": 5 * time.Minute, "nonsense": 15 * time.Minute, "-1m": 15 * time.Minute} {
+		t.Setenv("CADDY_UI_SESSION_TIMEOUT", value)
+		if got := config.SessionTimeout(); got != want {
+			t.Errorf("%q: got %s, want %s", value, got, want)
+		}
 	}
 }

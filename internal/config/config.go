@@ -13,6 +13,7 @@ package config
 import (
 	"os"
 	"strconv"
+	"time"
 )
 
 const (
@@ -25,6 +26,8 @@ const (
 	defaultBindAddr   = "0.0.0.0:8080"
 	defaultLogLevel   = "info"
 	defaultIncludeDir = "/etc/caddy/ui-managed"
+
+	defaultSessionTimeout = 15 * time.Minute
 )
 
 // envOr returns the value of the key variable, or fallback if it is empty.
@@ -98,4 +101,13 @@ func LogLevel() string {
 // blocks all access without a valid token).
 func Token() string {
 	return os.Getenv("CADDY_UI_TOKEN")
+}
+
+// SessionTimeout returns CADDY_UI_SESSION_TIMEOUT (default 15m): how long a
+// browser session survives without requests.
+func SessionTimeout() time.Duration {
+	if d, err := time.ParseDuration(os.Getenv("CADDY_UI_SESSION_TIMEOUT")); err == nil && d >= time.Second {
+		return d
+	}
+	return defaultSessionTimeout
 }

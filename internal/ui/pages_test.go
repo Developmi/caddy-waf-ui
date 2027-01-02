@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/developmi/caddy-waf-ui/internal/auth"
 	"github.com/developmi/caddy-waf-ui/internal/domain"
 	"github.com/developmi/caddy-waf-ui/internal/logs"
 )
@@ -383,7 +384,7 @@ func TestHandleLoginPageWithoutSessionRendersForm(t *testing.T) {
 func TestHandleLoginPageWithSessionRedirects(t *testing.T) {
 	t.Setenv("CADDY_UI_TOKEN", "super-secret-token")
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
-	req.AddCookie(&http.Cookie{Name: "CADDY_UI_TOKEN", Value: "super-secret-token", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+	req.AddCookie(&http.Cookie{Name: "CADDY_UI_TOKEN", Value: auth.NewSessionValue(), Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 	rec := httptest.NewRecorder()
 	HandleLoginPage(rec, req)
 

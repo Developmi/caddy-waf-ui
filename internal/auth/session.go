@@ -7,26 +7,48 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/developmi/caddy-waf-ui/internal/config"
 )
 
-// sessionCookieName is the name of the session cookie (decision D3):
-// the cookie IS the access token, with no server-side state. The same secret
-// protects pages and API.
+// sessionCookieName is the name of the session cookie (decision D3). There is
+// no server-side state: the value is an expiry signed with the access token,
+// so the raw secret never stays in the browser and a token rotation ends every
+// session.
 const sessionCookieName = "CADDY_UI_TOKEN"
 
 // csrfContext is the fixed HMAC context used to derive the CSRF token from
 // the secret: the raw secret never travels in the DOM (decision D1).
 const csrfContext = "csrf"
 
-// sessionMaxAgeSeconds is the session cookie lifetime: 12h (SC-1).
-// With daily token rotation, a captured cookie stays valid until that
-// post-rotation window — an accepted tradeoff of the stateless design
-// (no server-side expiration).
-const sessionMaxAgeSeconds = 43200
+// now is replaced by tests.
+var now = time.Now
+
+// NewSessionValue returns a session cookie value valid for the configured
+// inactivity timeout: "<unix expiry>.<HMAC-SHA256(token, expiry)>".
+func NewSessionValue() string {
+	expiry := strconv.FormatInt(now().Add(config.SessionTimeout()).Unix(), 10)
+	return expiry + "." + sign("session."+expiry)
+}
+
+// sign returns the hex HMAC-SHA256 of message keyed by the access token.
+func sign(message string) string {
+	mac := hmac.New(sha256.New, []byte(tokenFromEnv()))
+	mac.Write([]byte(message))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func validSessionValue(value string) bool {
+	expiry, mac, _ := strings.Cut(value, ".")
+	if tokenFromEnv() == "" || !hmac.Equal([]byte(mac), []byte(sign("session."+expiry))) {
+		return false
+	}
+	seconds, err := strconv.ParseInt(expiry, 10, 64)
+	return err == nil && now().Unix() < seconds
+}
 
 // tokenFromEnv returns the configured token (empty if unset).
 // Centralized in config (finding J5-3).
@@ -58,24 +80,26 @@ func bearerToken(r *http.Request) string {
 // a CADDY_UI_TOKEN cookie or a valid Bearer (spec web-ui: "cookie or valid
 // Bearer").
 func HasValidSession(r *http.Request) bool {
-	if cookie, err := r.Cookie(sessionCookieName); err == nil && tokenMatches(cookie.Value) {
+	if cookie, err := r.Cookie(sessionCookieName); err == nil && validSessionValue(cookie.Value) {
 		return true
 	}
 	return tokenMatches(bearerToken(r))
 }
 
-// SetSessionCookie sets the session cookie with HttpOnly; Secure;
-// SameSite=Strict; Path=/ and Max-Age 12h (decision D3: loopback is a
-// secure context, which is why Secure works over plain HTTP; SC-1).
-func SetSessionCookie(w http.ResponseWriter, token string) {
+// SetSessionCookie sets (or renews) the session cookie with HttpOnly; Secure;
+// SameSite=Strict; Path=/ and the inactivity timeout as Max-Age (decision D3:
+// loopback is a secure context, which is why Secure works over plain HTTP).
+// ponytail: sliding window without an absolute lifetime; add one if a session
+// must end while in use.
+func SetSessionCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
-		Value:    token,
+		Value:    NewSessionValue(),
 		Path:     "/",
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteStrictMode,
-		MaxAge:   sessionMaxAgeSeconds,
+		MaxAge:   int(config.SessionTimeout() / time.Second),
 	})
 }
 
@@ -85,7 +109,7 @@ func Login(w http.ResponseWriter, provided string) bool {
 	if !tokenMatches(provided) {
 		return false
 	}
-	SetSessionCookie(w, tokenFromEnv())
+	SetSessionCookie(w)
 	return true
 }
 
@@ -112,6 +136,9 @@ func Session(next http.Handler) http.Handler {
 			http.Redirect(w, r, "/login", http.StatusFound)
 			return
 		}
+		if tokenFromEnv() != "" && bearerToken(r) == "" {
+			SetSessionCookie(w)
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -120,13 +147,10 @@ func Session(next http.Handler) http.Handler {
 // hex (decision D1). The raw secret never appears in the DOM, so an XSS
 // cannot exfiltrate it for use against /api.
 func CSRFValue() (string, error) {
-	secret := tokenFromEnv()
-	if secret == "" {
+	if tokenFromEnv() == "" {
 		return "", errors.New("CADDY_UI_TOKEN not configured: cannot derive CSRF token")
 	}
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(csrfContext))
-	return hex.EncodeToString(mac.Sum(nil)), nil
+	return sign(csrfContext), nil
 }
 
 // CSRF validates the hidden "csrf" field (double-submit) on mutation
