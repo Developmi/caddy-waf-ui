@@ -33,3 +33,15 @@ func TestComposeExampleAppAnswers(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 	}
 }
+
+// The caddy-waf image ships its audit log owner-only; the UI runs as another
+// user and reads it through the same volume.
+func TestComposeAuditLogIsReadableByTheUI(t *testing.T) {
+	compose := []string{"compose", "-p", "caddy-waf-ui-e2e-audit", "-f", "../../docker-compose.yml"}
+	args := func(more ...string) []string { return append(append([]string{}, compose...), more...) }
+	t.Cleanup(func() { docker(t, args("down", "-v", "--remove-orphans")...) })
+
+	docker(t, args("run", "--rm", "--no-deps", "audit-log-init")...)
+	docker(t, args("run", "--rm", "--no-deps", "--user", "1000:1000", "--entrypoint", "cat",
+		"audit-log-init", "/data/logs/coraza-audit.log")...)
+}

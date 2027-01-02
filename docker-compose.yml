@@ -50,6 +50,8 @@ services:
       # after recreating the volumes (down -v / first boot).
       ui-config-init:
         condition: service_completed_successfully
+      audit-log-init:
+        condition: service_completed_successfully
     logging:
       driver: json-file
       options:
@@ -57,6 +59,25 @@ services:
         max-file: "3"
     networks:
       - caddy-network
+
+  # The caddy-waf image ships its audit log owner-only (0600) and the UI runs
+  # as another user: this makes it readable, as its owner, before Caddy starts.
+  audit-log-init:
+    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.10.0@sha256:23ae701ff04ae23dc69939d4f549c8751ca35fc52a0b2f97915e994b6f1dbab2}
+    container_name: audit-log-init
+    restart: "no"
+    read_only: true
+    network_mode: none
+    entrypoint: ["sh", "-c", "touch /data/logs/coraza-audit.log && chmod 0644 /data/logs/coraza-audit.log"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 32
+    volumes:
+      - caddy_data:/data
 
   # ui-managed overlays initializer. Runs once (restart: "no") with the same
   # image and user (uiuser) as the UI: the files it creates keep the UI's
