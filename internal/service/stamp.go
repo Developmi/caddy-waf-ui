@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -24,7 +25,7 @@ func stampExclusions(wafPath, exclusionsPath string) (func() error, error) {
 	if err != nil || !existed {
 		return unchanged, err
 	}
-	exclusions, err := os.ReadFile(exclusionsPath)
+	exclusions, err := os.ReadFile(filepath.Clean(exclusionsPath))
 	if err != nil && !os.IsNotExist(err) {
 		return unchanged, err
 	}

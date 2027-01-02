@@ -63,7 +63,7 @@ func Preflight(overlayPath string) error {
 	if !imports.Match(caddyfile) {
 		return nil
 	}
-	overlay, err := os.ReadFile(overlayPath)
+	overlay, err := os.ReadFile(filepath.Clean(overlayPath))
 	if os.IsNotExist(err) {
 		return nil // removed by a restore: /load reports the missing import
 	}

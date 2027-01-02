@@ -21,14 +21,17 @@ const (
 	minuteLayout   = "2006-01-02 15:04 MST"
 )
 
+// displayZone is the zone dates are shown in (TZ).
+var displayZone = time.Local
+
 // dateOf formats a time or an RFC3339 string in the local zone.
 func dateOf(value any, layout string) string {
 	switch t := value.(type) {
 	case time.Time:
-		return t.Local().Format(layout)
+		return t.In(displayZone).Format(layout)
 	case string:
 		if parsed, err := time.Parse(time.RFC3339, t); err == nil {
-			return parsed.Local().Format(layout)
+			return parsed.In(displayZone).Format(layout)
 		}
 		return t
 	default:

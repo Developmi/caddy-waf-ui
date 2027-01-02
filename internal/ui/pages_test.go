@@ -480,9 +480,9 @@ func TestOverviewAndLogsShowReadError(t *testing.T) {
 
 func TestDateShowsZone(t *testing.T) {
 	format := funcMap["date"].(func(any, string) string)
-	prev := time.Local
-	time.Local = time.FixedZone("-05", -5*3600)
-	defer func() { time.Local = prev }()
+	prev := displayZone
+	displayZone = time.FixedZone("-05", -5*3600)
+	defer func() { displayZone = prev }()
 
 	if got := format("2027-01-02T05:48:27Z", dateTimeLayout); got != "2027-01-02 00:48:27 -05" {
 		t.Errorf("got %q", got)
