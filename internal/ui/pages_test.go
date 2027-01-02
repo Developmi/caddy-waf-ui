@@ -550,3 +550,25 @@ func TestNoSitesExplainsRegistration(t *testing.T) {
 		}
 	}
 }
+
+// The overview warns when the target cannot load WAF directives and shows the
+// rule set version the engine reported.
+func TestOverviewShowsEngineAndRuleset(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"unrecognized directive: coraza_waf"}`))
+	}))
+	defer server.Close()
+	t.Setenv("CADDY_ADMIN_URL", server.URL)
+	t.Setenv("CADDY_UI_MANAGED_DIR", t.TempDir())
+	t.Setenv("CADDY_UI_AUDIT_LOG", filepath.Join("..", "logs", "testdata", "audit-coraza-v3.jsonl"))
+
+	rec := httptest.NewRecorder()
+	HandleIndex(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	for _, want := range []string{"does not accept coraza_waf", "OWASP_CRS/4.32.0"} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}

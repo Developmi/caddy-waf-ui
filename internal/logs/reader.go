@@ -180,6 +180,9 @@ type auditTransaction struct {
 	Request       *struct {
 		URI string `json:"uri"`
 	} `json:"request"`
+	Producer struct {
+		Rulesets []string `json:"rulesets"`
+	} `json:"producer"`
 }
 
 type auditMessage struct {
@@ -206,6 +209,7 @@ func entryFromLine(l auditLine) (AuditEntry, error) {
 		Timestamp: normalizeTimestamp(l.Transaction.Timestamp, l.Transaction.UnixTimestamp),
 		Client:    l.Transaction.ClientIP,
 		Action:    classify(l.Transaction.Action, l.Transaction.IsInterrupted, actionsetsOf(l.Messages)),
+		Ruleset:   strings.Join(l.Transaction.Producer.Rulesets, ", "),
 	}
 	if l.Transaction.Request != nil {
 		entry.URI = l.Transaction.Request.URI

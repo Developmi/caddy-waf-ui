@@ -29,6 +29,9 @@ func (s *adminStub) handler(t *testing.T) http.Handler {
 			w.Write([]byte(`{"srv0":{"routes":[{"match":[{"host":["example.com"]}]}]}}`))
 			return
 		}
+		if r.URL.Path == "/adapt" {
+			return
+		}
 		if r.Method != http.MethodPost || r.URL.Path != "/load" {
 			t.Errorf("the stub expected POST /load, received %s %s", r.Method, r.URL.Path)
 		}

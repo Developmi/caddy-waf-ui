@@ -41,6 +41,16 @@
 </div>
 {{ end }}
 
+<!-- WAF engine of the target Caddy -->
+{{ if eq .Engine "missing" }}
+<div class="top-banner top-banner--fail" role="alert">⚠️ The target Caddy does not accept coraza_waf: it is not a caddy-waf image, or its WAF module is missing. Changes will be rejected.</div>
+{{ else if eq .Engine "unreachable" }}
+<div class="top-banner top-banner--fail" role="alert">⚠️ The Caddy Admin API cannot be reached. Changes cannot be applied.</div>
+{{ end }}
+{{ range $i, $entry := .RecentLogs }}{{ if and (eq $i 0) $entry.Ruleset }}
+<p class="u-text-faint">Rule set reported by the engine: <code>{{ $entry.Ruleset }}</code></p>
+{{ end }}{{ end }}
+
 <!-- Key Metrics Grid -->
 <div class="grid-metrics">
   <div class="metric-card">

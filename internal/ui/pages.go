@@ -77,6 +77,7 @@ type pageData struct {
 	LogPages         int
 	LogError         string
 	Detections       int
+	Engine           string
 	RecentLogs       []logs.AuditEntry
 	LogWindowMiB     int64
 	LogPrevURL       string
@@ -369,6 +370,10 @@ func buildPageData(r *http.Request, tab string, sites []*domain.Site) pageData {
 
 	if tab == "logs" || tab == "overview" {
 		loadLogs(&data, q, tab)
+	}
+
+	if tab == "overview" {
+		data.Engine = caddy.EngineStatus()
 	}
 
 	data.CurrentSite = findSite(sites, q.Get("domain"))

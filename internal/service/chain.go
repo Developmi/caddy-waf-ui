@@ -112,7 +112,12 @@ func runChain(domainName, remoteIP string, opts chainOpts) error {
 		return err
 	}
 
-	if err := caddy.Reload(); err != nil {
+	// Preflight first: what Caddy cannot parse never reaches /load.
+	err = caddy.Preflight(opts.confPath)
+	if err == nil {
+		err = caddy.Reload()
+	}
+	if err != nil {
 		restoreErr := restoreState(opts.confPath, previous, existed)
 		reloadStatus := fmt.Sprintf("failed: %v", err)
 		if restoreErr != nil {

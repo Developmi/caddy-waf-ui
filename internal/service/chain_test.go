@@ -41,6 +41,9 @@ func (s *adminStub) handler(t *testing.T) http.Handler {
 			return
 		}
 		s.calls++
+		if r.URL.Path == "/adapt" {
+			return
+		}
 		if r.Method != http.MethodPost || r.URL.Path != "/load" {
 			t.Errorf("the stub expected POST /load, received %s %s", r.Method, r.URL.Path)
 		}
@@ -1058,5 +1061,38 @@ func TestUpdateWAFModeCreatesMissingExclusionsFile(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(path); string(got) != "SecRuleRemoveById 1\n" {
 		t.Errorf("existing exclusions were overwritten: %q", got)
+	}
+}
+
+// A candidate Caddy cannot parse never reaches /load and the previous overlay
+// stays in place.
+func TestPreflightRejectionKeepsTheLiveOverlay(t *testing.T) {
+	env := setupChainEnv(t, false)
+	seedWAFOverlay(t, env.managedDir, "example.com", oldWAFContent)
+	caddyfile := filepath.Join(t.TempDir(), "Caddyfile")
+	if err := os.WriteFile(caddyfile, []byte("example.com {\n import /etc/caddy/ui-managed/waf-example_com.conf\n}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CADDY_UI_CADDYFILE", caddyfile)
+	loads := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/adapt" {
+			loads++
+			return
+		}
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"adapter says no"}`))
+	}))
+	defer server.Close()
+	t.Setenv("CADDY_ADMIN_URL", server.URL)
+
+	err := service.UpdateWAFMode("example.com", domain.ModeOn, "127.0.0.1")
+
+	if err == nil || !strings.Contains(err.Error(), "adapter says no") || loads != 0 {
+		t.Fatalf("expected a preflight rejection without reload, got %v (loads %d)", err, loads)
+	}
+	got, err := os.ReadFile(filepath.Join(env.managedDir, "waf-example_com.conf"))
+	if err != nil || string(got) != oldWAFContent {
+		t.Errorf("the live overlay changed: %v\n%s", err, got)
 	}
 }
