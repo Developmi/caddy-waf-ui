@@ -6,7 +6,7 @@
     <div>
       <h1 class="banner-title banner-title-base">🔄 Configuration Snapshots &amp; Rollback Engine</h1>
       <p class="banner-sub">
-        Backups saved in <code>/backups/{{ slug .CurrentSite.Domain }}/</code>
+        Backups saved in <code>{{ backupDir }}/{{ slug .CurrentSite.Domain }}/</code>
       </p>
     </div>
 
@@ -79,9 +79,6 @@
 
 </div>
 {{ else }}
-<div class="card-box card-box--padded">
-  <h1 class="banner-title">No Managed Domains</h1>
-  <p class="card-box-empty">No managed domains registered yet.</p>
-</div>
+{{ template "nosites" . }}
 {{ end }}
 {{end}}

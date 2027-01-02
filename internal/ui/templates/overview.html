@@ -6,7 +6,7 @@
       <h1 class="banner-title banner-title-lg">🔒 Sidecar Overlay Architecture Active</h1>
       <p class="banner-sub">
         Base Caddyfile is mounted read-only (<code>:ro</code>). The UI writes exclusively to
-        <code>/etc/caddy/ui-managed/*.conf</code> overlay files. Zero risk to your Ansible inventory or vault configurations.
+        <code>{{ includeDir }}/*.conf</code> overlay files. Zero risk to your Ansible inventory or vault configurations.
       </p>
     </div>
   </div>
@@ -122,8 +122,7 @@
         {{ else }}
           <tr>
             <td colspan="4" class="table-empty">
-              No managed domains registered yet. Apply a WAF overlay to register one: create a file such as
-              <code>waf-api_example_com.conf</code> inside <code>/etc/caddy/ui-managed/</code> and refresh - the domain will appear here.
+              {{ template "nosites" . }}
             </td>
           </tr>
         {{ end }}
@@ -137,7 +136,7 @@
   <div class="card-box-header">
     <div>
       <h2 class="card-title">Recent Audit Entries</h2>
-      <small class="u-text-faint">From <code>/data/logs/coraza-audit.log</code></small>
+      <small class="u-text-faint">From <code>{{ auditLog }}</code></small>
     </div>
     <a href="?tab=logs" class="secondary outline btn-compact">Open Full Log →</a>
   </div>

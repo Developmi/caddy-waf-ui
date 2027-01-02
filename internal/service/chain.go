@@ -160,6 +160,12 @@ func UpdateWAFMode(domainName string, mode domain.WAFMode, remoteIP string) erro
 			logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "generate error: "+err.Error())
 			return fmt.Errorf("error generating configuration: %w", err)
 		}
+		// The WAF block includes the exclusions file: Coraza rejects the reload
+		// when it is missing, which is the case until the first exclusion.
+		if err := ensureFile(files.ExclusionsConfigPath(config.ManagedDir(), domainName)); err != nil {
+			logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "write error: "+err.Error())
+			return fmt.Errorf("error writing configuration: %w", err)
+		}
 		if err := files.AtomicWrite(opts.confPath, snippet); err != nil {
 			logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "write error: "+err.Error())
 			return fmt.Errorf("error writing configuration: %w", err)
@@ -304,4 +310,12 @@ func migrateIPRules(path string) error {
 		return err
 	}
 	return files.AtomicWrite(path, iprules.Migrate(content))
+}
+
+// ensureFile creates an empty overlay file if there is none.
+func ensureFile(path string) error {
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		return err
+	}
+	return files.AtomicWrite(path, nil)
 }

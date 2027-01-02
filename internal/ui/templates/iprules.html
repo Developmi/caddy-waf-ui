@@ -94,9 +94,6 @@
 
 </div>
 {{ else }}
-<div class="card-box card-box--padded">
-  <h1 class="banner-title">No Managed Domains</h1>
-  <p class="card-box-empty">No managed domains registered yet.</p>
-</div>
+{{ template "nosites" . }}
 {{ end }}
 {{end}}

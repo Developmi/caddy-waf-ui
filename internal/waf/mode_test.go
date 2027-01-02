@@ -24,7 +24,7 @@ var auditDirectives = []string{
 	"SecAuditEngine RelevantOnly",
 	"SecAuditLog " + defaultAuditPath,
 	"SecAuditLogFormat JSON",
-	"SecAuditLogParts ABCDEFGHIJKZ",
+	"SecAuditLogParts ABDFHKZ",
 }
 
 // assertInlineOverlay verifies the R1 contract of the inline overlay (S1,

@@ -30,6 +30,8 @@ func main() {
 
 // run wires configuration, logging, handlers and delegates serving to the provided runner.
 func run(serve func(*http.Server) error) error {
+	ui.Version = version
+
 	// 1. Initialize the foundations: structured JSON logger to stdout (NIST AU-12)
 	logs.Setup()
 

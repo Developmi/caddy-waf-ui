@@ -309,7 +309,7 @@ func TestOverviewScanFailureRendersEmptyState(t *testing.T) {
 			t.Fatalf("flash=%s: expected 200 with the empty state, got %d", flash, rec2.Code)
 		}
 		body := rec2.Body.String()
-		if !strings.Contains(body, "No managed domains registered yet.") {
+		if !strings.Contains(body, "No managed sites") {
 			t.Errorf("flash=%s: the overview must render the honest empty state", flash)
 		}
 		if !strings.Contains(body, want) {
@@ -485,5 +485,67 @@ func TestDateShowsZone(t *testing.T) {
 
 	if got := format("2027-01-02T05:48:27Z", dateTimeLayout); got != "2027-01-02 00:48:27 -05" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// A site that imports its WAF overlay is managed even before the first write,
+// when the placeholder has no header yet.
+func TestSitesDiscoveredFromCaddyfileImports(t *testing.T) {
+	managed := t.TempDir()
+	caddyfile := filepath.Join(t.TempDir(), "Caddyfile")
+	content := "app.example.com:443 {\n    import /etc/caddy/ui-managed/waf-app_example_com.conf\n}\nhttp://demo.localhost {\n    import /etc/caddy/ui-managed/waf-demo_localhost.conf\n}\nplain.example.com {\n}\n"
+	if err := os.WriteFile(caddyfile, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(managed, "waf-app_example_com.conf"), []byte("# placeholder\n"), 0640); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CADDY_UI_MANAGED_DIR", managed)
+	t.Setenv("CADDY_UI_CADDYFILE", caddyfile)
+
+	sites := scanSites()
+
+	if len(sites) != 2 || sites[0].Domain != "app.example.com" || sites[1].Domain != "demo.localhost" || sites[0].Mode != "" {
+		t.Fatalf("unexpected sites: %d %+v", len(sites), sites)
+	}
+}
+
+func TestHeaderShowsBuildVersionAndConfiguredPaths(t *testing.T) {
+	prev := Version
+	Version = "v9.8.7"
+	defer func() { Version = prev }()
+	t.Setenv("CADDY_UI_MANAGED_DIR", t.TempDir())
+	t.Setenv("CADDY_UI_INCLUDE_DIR", "/custom/include")
+	t.Setenv("CADDY_UI_AUDIT_LOG", "/custom/audit.log")
+
+	rec := httptest.NewRecorder()
+	HandleIndex(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := rec.Body.String()
+
+	for _, want := range []string{"v9.8.7", "/custom/include", "/custom/audit.log"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	for _, fixed := range []string{"v1.0.0", "/etc/caddy/ui-managed", "/data/logs"} {
+		if strings.Contains(body, fixed) {
+			t.Errorf("fixed value %q is still in the page", fixed)
+		}
+	}
+}
+
+// Without sites every view says why and how to register one.
+func TestNoSitesExplainsRegistration(t *testing.T) {
+	t.Setenv("CADDY_UI_MANAGED_DIR", t.TempDir())
+	t.Setenv("CADDY_UI_CADDYFILE", filepath.Join(t.TempDir(), "none"))
+
+	for _, tab := range []string{"overview", "sites", "exclusions", "iprules", "rollback"} {
+		rec := httptest.NewRecorder()
+		HandleIndex(rec, httptest.NewRequest(http.MethodGet, "/?tab="+tab, nil))
+		for _, want := range []string{"No managed sites", "import /etc/caddy/ui-managed/waf-", "ui_managed: true"} {
+			if !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("%s: missing %q", tab, want)
+			}
+		}
 	}
 }

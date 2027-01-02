@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"time"
 
+	"github.com/developmi/caddy-waf-ui/internal/config"
 	"github.com/developmi/caddy-waf-ui/internal/domain"
 )
 
@@ -35,14 +36,21 @@ func dateOf(value any, layout string) string {
 	}
 }
 
+// Version is the build version shown in the header; main sets it.
+var Version = "dev"
+
 // funcMap exposes template helpers: "date" (date with Go layout, replaces
 // the |date filter of Jinja) and "slug" (normalization D4, replaces
 // DomainClean).
 var funcMap = template.FuncMap{
-	"date":     dateOf,
-	"slug":     domain.DomainSlug,
-	"datetime": func(value any) string { return dateOf(value, dateTimeLayout) },
-	"minute":   func(value any) string { return dateOf(value, minuteLayout) },
+	"date":       dateOf,
+	"slug":       domain.DomainSlug,
+	"version":    func() string { return Version },
+	"includeDir": config.IncludeDir,
+	"auditLog":   config.AuditLogPath,
+	"backupDir":  config.BackupDir,
+	"datetime":   func(value any) string { return dateOf(value, dateTimeLayout) },
+	"minute":     func(value any) string { return dateOf(value, minuteLayout) },
 }
 
 // pageNames are the pages that define the "content" block over "base".

@@ -1036,3 +1036,27 @@ func TestRollbackMigratesLegacyIPRules(t *testing.T) {
 		t.Errorf("restored overlay was not migrated:\n%s", got)
 	}
 }
+
+// The WAF overlay includes the exclusions file, so it must exist even when no
+// exclusion was ever added.
+func TestUpdateWAFModeCreatesMissingExclusionsFile(t *testing.T) {
+	env := setupChainEnv(t, false)
+
+	if err := service.UpdateWAFMode("example.com", domain.ModeOn, "127.0.0.1"); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(env.managedDir, "exclusions-example_com.conf")
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("exclusions file missing: %v", err)
+	}
+
+	if err := os.WriteFile(path, []byte("SecRuleRemoveById 1\n"), 0640); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.UpdateWAFMode("example.com", domain.ModeOff, "127.0.0.1"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "SecRuleRemoveById 1\n" {
+		t.Errorf("existing exclusions were overwritten: %q", got)
+	}
+}

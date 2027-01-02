@@ -233,7 +233,7 @@ build: ## Compile all packages
 	@go build ./...
 
 docker-build: ## Build the local Docker image
-	@docker build -t caddy-waf-ui:local .
+	@docker build --build-arg VERSION=$$(git describe --tags --always --dirty) -t caddy-waf-ui:local .
 
 compose-config: ## Validate the docker-compose configuration
 	@docker compose config --quiet

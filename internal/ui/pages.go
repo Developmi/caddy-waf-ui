@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -195,8 +197,35 @@ func scanSites() []*domain.Site {
 	if err != nil {
 		slog.Warn("error scanning overlays", "error", err)
 	}
+	sites = append(sites, importedSites(sites)...)
 	sort.Slice(sites, func(i, j int) bool { return sites[i].Domain < sites[j].Domain })
 	return sites
+}
+
+// importedSites returns the sites whose block in the base Caddyfile imports a
+// WAF overlay that carries no header yet (a fresh placeholder), so they can be
+// configured from the UI. Their mode is empty: no WAF directives yet.
+func importedSites(known []*domain.Site) []*domain.Site {
+	caddyfile, err := os.ReadFile(config.CaddyfilePath())
+	if err != nil {
+		return nil
+	}
+	seen := make(map[string]bool, len(known))
+	for _, site := range known {
+		seen[domain.DomainSlug(site.Domain)] = true
+	}
+	var found []*domain.Site
+	for _, host := range caddy.ExpectedHosts(caddyfile) {
+		if name, _, err := net.SplitHostPort(host); err == nil {
+			host = name
+		}
+		slug := domain.DomainSlug(host)
+		if !seen[slug] && bytes.Contains(caddyfile, []byte("/waf-"+slug+".conf")) {
+			seen[slug] = true
+			found = append(found, &domain.Site{Domain: host})
+		}
+	}
+	return found
 }
 
 // findSite locates the site selected by ?domain=; without a match (or without

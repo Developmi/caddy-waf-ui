@@ -18,7 +18,7 @@
       <div class="navbar-brand">
         <span class="logo-badge">C</span>
         <span>Caddy WAF UI</span>
-        <span class="badge-tag">v1.0.0</span>
+        <span class="badge-tag">{{ version }}</span>
       </div>
 
       <div class="header-actions">
@@ -63,7 +63,7 @@
   <footer class="container page-footer">
     <div class="page-footer-inner">
       <div>
-        Caddy WAF UI sidecar • overlay target: <code>/etc/caddy/ui-managed/*.conf</code>
+        Caddy WAF UI sidecar • overlay target: <code>{{ includeDir }}/*.conf</code>
       </div>
     </div>
   </footer>
@@ -71,4 +71,14 @@
   <script src="/static/app.js" defer></script>
 </body>
 </html>
+{{end}}
+{{define "nosites"}}
+<div class="card-box card-box--padded">
+  <h2 class="card-title">No managed sites</h2>
+  <p>This UI only manages sites that import their overlays in the Caddyfile. None does, so there is nothing to show or change. The base rules of your other sites stay as they are.</p>
+  <p>To register one, add these imports to its site block and reload Caddy (the files must exist, empty is fine):</p>
+  <pre><code>import {{ includeDir }}/ip-rules-app_example_com.conf
+import {{ includeDir }}/waf-app_example_com.conf</code></pre>
+  <p class="u-text-muted">The name is the domain with dots and hyphens replaced by underscores. Do not also import another <code>coraza_waf</code> block in that site. Installed with hardened? Set <code>ui_managed: true</code> on the service in <code>ingress.yml</code> and run the edge playbook.</p>
+</div>
 {{end}}

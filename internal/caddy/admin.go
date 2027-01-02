@@ -53,7 +53,7 @@ func setReadback(s ReadbackState) {
 // siteHostRE captures the literal hosts of the Caddyfile's site blocks.
 // By design it does NOT capture: the global block ("{"), snippets ("(waf) {"),
 // comments, or environment-variable addresses ("{$SITE_ADDRESS}").
-var siteHostRE = regexp.MustCompile(`(?m)^\s*([a-zA-Z0-9*.-]+(?::\d+)?(?:\s*,\s*[a-zA-Z0-9*.-]+(?::\d+)?)*)\s*\{`)
+var siteHostRE = regexp.MustCompile(`(?m)^\s*((?:https?://)?[a-zA-Z0-9*.-]+(?::\d+)?(?:\s*,\s*(?:https?://)?[a-zA-Z0-9*.-]+(?::\d+)?)*)\s*\{`)
 
 // looksLikeHost filters out tokens that are not hosts: Caddy directives such
 // as "email {...}", "log {", "header {" or "format json {" match the capture
@@ -63,15 +63,16 @@ func looksLikeHost(h string) bool {
 	return strings.Contains(h, ".") || strings.Contains(h, ":") || h == "localhost"
 }
 
-// expectedHosts extracts the literal host names of a Caddyfile. Port-only
+// ExpectedHosts extracts the literal host names of a Caddyfile. Port-only
 // addresses (":80") are discarded: they live in listen addresses, not host
 // matchers, and cannot be verified against /config/apps/http/servers.
-func expectedHosts(caddyfile []byte) []string {
+func ExpectedHosts(caddyfile []byte) []string {
 	var hosts []string
 	seen := make(map[string]bool)
 	for _, m := range siteHostRE.FindAllSubmatch(caddyfile, -1) {
 		for _, part := range strings.Split(string(m[1]), ",") {
 			h := strings.TrimSpace(part)
+			h = strings.TrimPrefix(strings.TrimPrefix(h, "https://"), "http://")
 			if h == "" || strings.HasPrefix(h, ":") || seen[h] || !looksLikeHost(h) {
 				continue
 			}
@@ -244,7 +245,7 @@ func Reload() error {
 	}
 
 	var missing []string
-	for _, h := range expectedHosts(caddyfile) {
+	for _, h := range ExpectedHosts(caddyfile) {
 		if !containsHost(live, h) {
 			missing = append(missing, h)
 		}

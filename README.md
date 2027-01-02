@@ -326,7 +326,7 @@ coraza_waf {
         SecAuditEngine RelevantOnly
         SecAuditLog /data/logs/coraza-audit.log
         SecAuditLogFormat JSON
-        SecAuditLogParts ABCDEFGHIJKZ
+        SecAuditLogParts ABDFHKZ
     `
 }
 ```

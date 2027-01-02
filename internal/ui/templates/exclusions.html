@@ -6,7 +6,7 @@
     <div>
       <h1 class="banner-title banner-title-base">⚠️ OWASP CRS Exclusion Management</h1>
       <p class="banner-sub">
-        Generates <code>/etc/caddy/ui-managed/exclusions-{{ slug .CurrentSite.Domain }}.conf</code>
+        Generates <code>{{ includeDir }}/exclusions-{{ slug .CurrentSite.Domain }}.conf</code>
       </p>
     </div>
 
@@ -121,9 +121,6 @@
 
 </div>
 {{ else }}
-<div class="card-box card-box--padded">
-  <h1 class="banner-title">No Managed Domains</h1>
-  <p class="card-box-empty">No managed domains registered yet.</p>
-</div>
+{{ template "nosites" . }}
 {{ end }}
 {{end}}
