@@ -31,7 +31,7 @@
 
 <!-- Log Table -->
 {{ if .LogError }}
-<div class="top-banner top-banner--fail" role="alert">The audit log could not be read: <code>{{ .LogError }}</code></div>
+<div class="top-banner top-banner--fail" role="alert">The audit log could not be read: <code>{{ .LogError }}</code>. The UI user needs read access to it.</div>
 {{ end }}
 <div class="card-box">
   <div class="table-scroll">

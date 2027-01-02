@@ -15,7 +15,7 @@ var staticFS embed.FS
 // responses by the SecurityHeaders middleware. The assets are self-hosted
 // (go:embed under /static, no CDN) and the handlers live in app.js: there
 // are no inline scripts or styles, so script-src/style-src stay at 'self'.
-const securityPolicy = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+const securityPolicy = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 // StaticHandler serves the static assets of the UI (pico.min.css v2.1.1,
 // app.css, app.js) from the embedded binary. It is a PUBLIC resource
