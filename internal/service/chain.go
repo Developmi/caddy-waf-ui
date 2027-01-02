@@ -112,13 +112,21 @@ func runChain(domainName, remoteIP string, opts chainOpts) error {
 		return err
 	}
 
+	unstamp := func() error { return nil }
+	if opts.fileType != files.FileTypeIPRules {
+		unstamp, err = stampExclusions(files.WAFConfigPath(config.ManagedDir(), domainName),
+			files.ExclusionsConfigPath(config.ManagedDir(), domainName))
+	}
+
 	// Preflight first: what Caddy cannot parse never reaches /load.
-	err = caddy.Preflight(opts.confPath)
+	if err == nil {
+		err = caddy.Preflight(opts.confPath)
+	}
 	if err == nil {
 		err = caddy.Reload()
 	}
 	if err != nil {
-		restoreErr := restoreState(opts.confPath, previous, existed)
+		restoreErr := errors.Join(unstamp(), restoreState(opts.confPath, previous, existed))
 		reloadStatus := fmt.Sprintf("failed: %v", err)
 		if restoreErr != nil {
 			reloadStatus = fmt.Sprintf("failed: %v (restore error: %v)", err, restoreErr)
