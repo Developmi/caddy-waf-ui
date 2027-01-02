@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -73,6 +74,9 @@ func ExpectedHosts(caddyfile []byte) []string {
 		for _, part := range strings.Split(string(m[1]), ",") {
 			h := strings.TrimSpace(part)
 			h = strings.TrimPrefix(strings.TrimPrefix(h, "https://"), "http://")
+			if host, _, err := net.SplitHostPort(h); err == nil && host != "" {
+				h = host
+			}
 			if h == "" || strings.HasPrefix(h, ":") || seen[h] || !looksLikeHost(h) {
 				continue
 			}
