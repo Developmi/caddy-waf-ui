@@ -78,6 +78,8 @@ type pageData struct {
 	LogError         string
 	Detections       int
 	Engine           string
+	ExportCaddyfile  string
+	ExportHardened   string
 	RecentLogs       []logs.AuditEntry
 	LogWindowMiB     int64
 	LogPrevURL       string
@@ -388,6 +390,11 @@ func buildPageData(r *http.Request, tab string, sites []*domain.Site) pageData {
 		if rules, err := readIPRules(domainName); err == nil {
 			data.ActiveIPRules = rules
 		}
+	}
+
+	if tab == "sites" && data.CurrentSite != nil && data.CurrentSite.Mode != "" {
+		data.ExportCaddyfile = exportCaddyfile(data.WafConf, data.ActiveExclusions, data.IPRulesConf)
+		data.ExportHardened = exportHardened(data.CurrentSite.Mode, data.ActiveExclusions)
 	}
 
 	// The rollback tab is fed by the REAL snapshots of the domain (Phase 4);

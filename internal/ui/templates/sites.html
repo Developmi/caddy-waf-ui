@@ -104,6 +104,21 @@
   </div>
 
 </div>
+
+{{ if .ExportCaddyfile }}
+<div class="card-box card-box--padded">
+  <h2 class="card-title card-title-spaced">Export as code</h2>
+  <p class="u-text-muted">Read-only copy of what this site runs now. The UI writes nothing outside its overlays.</p>
+  <h3>Caddyfile</h3>
+  <p class="u-text-muted">Paste it in the site block and remove the two <code>import</code> lines of the site.</p>
+  <div class="code-view"><pre><code id="export-caddyfile">{{ .ExportCaddyfile }}</code></pre></div>
+  <details>
+    <summary>hardened (<code>ingress.yml</code>)</summary>
+    <div class="code-view"><pre><code id="export-hardened">{{ .ExportHardened }}</code></pre></div>
+    <p class="u-text-muted">Put these keys on the service of {{ .CurrentSite.Domain }}. The security profile must import the WAF.{{ if or .ActiveIPRules.Denylist .ActiveIPRules.Allowlist }} <strong>IP rules are not included: ingress.yml has no field for them.</strong>{{ end }}</p>
+  </details>
+</div>
+{{ end }}
 {{ else }}
 {{ template "nosites" . }}
 {{ end }}
