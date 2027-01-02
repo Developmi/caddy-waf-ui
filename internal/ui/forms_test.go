@@ -265,7 +265,7 @@ func TestHandleFormAddExclusionSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the overlay was not written: %v", err)
 	}
-	if !strings.Contains(string(overlay), "ARGS:q") || !strings.Contains(string(overlay), "9000001") {
+	if !strings.Contains(string(overlay), "ARGS:q") {
 		t.Errorf("the overlay does not contain the targeted exclusion:\n%s", overlay)
 	}
 }

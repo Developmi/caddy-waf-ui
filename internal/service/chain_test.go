@@ -293,7 +293,7 @@ func TestUpdateExclusionsSuccess(t *testing.T) {
 	if readErr != nil {
 		t.Fatalf("the exclusions overlay was not written: %v", readErr)
 	}
-	if !strings.Contains(string(conf), "ARGS:q") || !strings.Contains(string(conf), "9000001") {
+	if !strings.Contains(string(conf), "ARGS:q") {
 		t.Errorf("the overlay does not contain the targeted exclusion:\n%s", conf)
 	}
 	if env.admin.calls != 1 {

@@ -21,6 +21,8 @@ SecRule ARGS:q "@unconditionalMatch" "id:9000001,phase:2,pass,nolog,ctl:ruleRemo
 SecRuleRemoveByTag "php-code-injection"
 SecRule ARGS:cmd "@unconditionalMatch" "id:9000002,phase:2,pass,nolog,ctl:ruleRemoveByTag=rce"
 # stray comment that must be ignored
+SecRuleUpdateTargetById 941100 "!ARGS:body"
+SecRuleUpdateTargetByTag "attack-xss" "!ARGS:html"
 `)
 
 	got, err := parseExclusionsOverlay(content)
@@ -32,6 +34,8 @@ SecRule ARGS:cmd "@unconditionalMatch" "id:9000002,phase:2,pass,nolog,ctl:ruleRe
 		{Type: waf.ExcludeByID, Value: "942100", Param: "q"},
 		{Type: waf.ExcludeByTag, Value: "php-code-injection"},
 		{Type: waf.ExcludeByTag, Value: "rce", Param: "cmd"},
+		{Type: waf.ExcludeByID, Value: "941100", Param: "body"},
+		{Type: waf.ExcludeByTag, Value: "attack-xss", Param: "html"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("expected %d exclusions, got %d: %+v", len(want), len(got), got)

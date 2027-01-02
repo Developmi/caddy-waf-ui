@@ -43,49 +43,34 @@ func TestGenerateExclusions(t *testing.T) {
 			notIn: []string{"ARGS:"},
 		},
 		{
-			name: "exclusion with parameter q generates id 9000001 and target ARGS:q",
+			// A ctl:ruleRemoveById in phase 2 runs after the CRS rules it wants
+			// to remove, so the parameter scope is a target update instead.
+			name: "id with parameter removes only that target",
 			exclusions: []waf.Exclusion{
 				{Type: waf.ExcludeByID, Value: "941100", Param: "q"},
 			},
-			wantErr: false,
-			fragments: []string{
-				`SecRule ARGS:q "@unconditionalMatch" "id:9000001,phase:2,pass,nolog,ctl:ruleRemoveById=941100"`,
-			},
-			notIn: []string{"SecRuleRemoveById 941100\n"},
+			fragments: []string{`SecRuleUpdateTargetById 941100 "!ARGS:q"`},
+			notIn:     []string{"ctl:", "SecRuleRemoveById"},
 		},
 		{
-			name: "two parameterized exclusions get consecutive ids 9000001 and 9000002",
+			name: "duplicates are written once",
 			exclusions: []waf.Exclusion{
+				{Type: waf.ExcludeByID, Value: "941100", Param: "q"},
 				{Type: waf.ExcludeByID, Value: "941100", Param: "q"},
 				{Type: waf.ExcludeByID, Value: "942100", Param: "id"},
 			},
-			wantErr: false,
 			fragments: []string{
-				"id:9000001", "ARGS:q",
-				"id:9000002", "ARGS:id",
+				"# domain: api.developmi.com",
+				"SecRuleUpdateTargetById 941100 \"!ARGS:q\"\nSecRuleUpdateTargetById 942100 \"!ARGS:id\"\n",
 			},
 		},
 		{
-			name: "duplicates deduplicated: same type+value+param does not consume a new id",
-			exclusions: []waf.Exclusion{
-				{Type: waf.ExcludeByID, Value: "941100", Param: "q"},
-				{Type: waf.ExcludeByID, Value: "941100", Param: "q"},
-			},
-			wantErr: false,
-			fragments: []string{
-				"id:9000001", "ARGS:q", "ctl:ruleRemoveById=941100",
-			},
-			notIn: []string{"9000002"},
-		},
-		{
-			name: "tag with parameter generates targeted ruleRemoveByTag",
+			name: "tag with parameter removes only that target",
 			exclusions: []waf.Exclusion{
 				{Type: waf.ExcludeByTag, Value: "attack-xss", Param: "q"},
 			},
-			wantErr: false,
-			fragments: []string{
-				`ctl:ruleRemoveByTag=attack-xss`, "ARGS:q",
-			},
+			fragments: []string{`SecRuleUpdateTargetByTag "attack-xss" "!ARGS:q"`},
+			notIn:     []string{"ctl:"},
 		},
 		{
 			name: "parameter with only spaces rejected",
