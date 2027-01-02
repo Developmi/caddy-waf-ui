@@ -59,7 +59,7 @@ func Preflight(overlayPath string) error {
 	if err != nil {
 		return fmt.Errorf("could not read Caddyfile: %w", err)
 	}
-	imports := regexp.MustCompile(`(?m)^[ \t]*import[ \t]+\S*/` + regexp.QuoteMeta(filepath.Base(overlayPath)) + `[ \t]*$`)
+	imports := importLine(filepath.Base(overlayPath))
 	if !imports.Match(caddyfile) {
 		return nil
 	}
@@ -95,3 +95,11 @@ func EngineStatus() string {
 		return EngineUnreachable
 	}
 }
+
+// importLine matches the import of the overlay file name, comments excluded.
+func importLine(name string) *regexp.Regexp {
+	return regexp.MustCompile(`(?m)^[ \t]*import[ \t]+\S*/` + regexp.QuoteMeta(name) + `([ \t]+#.*|[ \t]*)$`)
+}
+
+// Imports reports whether the Caddyfile imports the overlay file name.
+func Imports(caddyfile []byte, name string) bool { return importLine(name).Match(caddyfile) }

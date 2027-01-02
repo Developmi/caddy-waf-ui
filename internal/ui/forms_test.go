@@ -251,6 +251,7 @@ func TestHandleFormAddExclusionReadErrorFlashError(t *testing.T) {
 // state → 303 flash=success (PRG).
 func TestHandleFormAddExclusionSuccess(t *testing.T) {
 	setupUIEnv(t)
+	includeExclusions(t)
 	mux := NewPagesMux()
 
 	rec := formPost(t, mux, "/sites/example.com/exclusions", url.Values{"ruleId": {"941100"}, "param": {"q"}})
@@ -421,6 +422,7 @@ func TestHandleFormAddIPRuleFirstAllowNeedsConfirmation(t *testing.T) {
 // A rule added from the UI can be removed from it: exactly that one.
 func TestHandleFormDeleteRules(t *testing.T) {
 	setupUIEnv(t)
+	includeExclusions(t)
 	mux := NewPagesMux()
 	dir := os.Getenv("CADDY_UI_MANAGED_DIR")
 	post := func(path string, form url.Values, want string) {

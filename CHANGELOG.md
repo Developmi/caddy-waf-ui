@@ -15,6 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 * Signing out ends every browser session; sessions also end after 15 minutes without requests, and on restart.
 * Stacks that share `caddy_data` with the UI need the `audit-log-init` service and `group_add: ["1337"]` on the UI.
 * Behind a proxy, set `trusted_proxies` so IP rules see the visitor.
+* Parameter exclusions saved by earlier versions never took effect. They do from the next change or rollback of that site, and exports already write them in the effective form: review them.
+* `EXAMPLE_APP_IMAGE` is no longer read.
 
 ### Added
 
@@ -33,12 +35,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [Semantic
 * Sites on non-default ports no longer have every change reverted.
 * Concurrent rule changes no longer drop each other, and two changes within a second keep both snapshots.
 * Version and paths on screen come from the build and the configuration.
+* Rolling back to the oldest snapshot works, legacy exclusions are upgraded on rollback, a commented import no longer counts, and exclusions are refused until the site has a WAF mode.
+* The healthcheck probes the bound address.
 * The compose example backend starts; stylesheet icons are no longer blocked by the CSP.
 
 ### Security
 
 * Audit log entries no longer include request bodies.
 * The CSRF token is only read from the request body.
+* Token guessing on page routes is rate limited, and a logout cannot be outlived by a concurrent renewal.
 * Golang builder image digest refreshed.
 
 ---

@@ -328,7 +328,6 @@ ACME_EMAIL=admin@example.com
 SITE_ADDRESS=localhost
 BACKEND_UPSTREAM=example-app:80
 CADDY_WAF_IMAGE=ghcr.io/developmi/caddy-waf:v3.10.0@sha256:23ae701ff04ae23dc69939d4f549c8751ca35fc52a0b2f97915e994b6f1dbab2
-EXAMPLE_APP_IMAGE=ghcr.io/developmi/caddy-waf:v3.10.0@sha256:23ae701ff04ae23dc69939d4f549c8751ca35fc52a0b2f97915e994b6f1dbab2
 ```
 
 ---
@@ -395,7 +394,7 @@ SecRuleUpdateTargetById 942100 "!ARGS:q"
 SecRuleUpdateTargetByTag "attack-xss" "!ARGS:html"
 ```
 
-The per-domain **exclusions page** offers a catalog of common CRS rules by ID; tags are set through the API. Every entry can be removed again. One attack usually matches several rules, so excluding a single ID may not be enough: the log viewer shows which rule still fires.
+Apply a WAF mode to the site first: the exclusions are loaded by the WAF overlay. The per-domain **exclusions page** offers a catalog of common CRS rules by ID; tags are set through the API. Every entry can be removed again. One attack usually matches several rules, so excluding a single ID may not be enough: the log viewer shows which rule still fires.
 
 Caddy reuses a WAF whose directives did not change, so the UI writes a digest of the exclusions next to their `Include` in the WAF overlay.
 

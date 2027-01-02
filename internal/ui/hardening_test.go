@@ -37,6 +37,7 @@ func hardeningEnv(t *testing.T) {
 
 func TestConcurrentRuleAdditionsKeepEveryRule(t *testing.T) {
 	hardeningEnv(t)
+	includeExclusions(t)
 	mux := NewPagesMux()
 	var group sync.WaitGroup
 	for i := range 8 {

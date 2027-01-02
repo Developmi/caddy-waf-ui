@@ -139,3 +139,15 @@ func GenerateExclusions(site *domain.Site, exclusions []Exclusion) ([]byte, erro
 
 	return buf.Bytes(), nil
 }
+
+var (
+	legacyByID  = regexp.MustCompile(`(?m)^SecRule ARGS:([A-Za-z0-9_-]+)\s+"@unconditionalMatch"\s+"id:\d+,phase:2,pass,nolog,ctl:ruleRemoveById=(\d+)"$`)
+	legacyByTag = regexp.MustCompile(`(?m)^SecRule ARGS:([A-Za-z0-9_-]+)\s+"@unconditionalMatch"\s+"id:\d+,phase:2,pass,nolog,ctl:ruleRemoveByTag=([A-Za-z0-9_-]+)"$`)
+)
+
+// MigrateExclusions rewrites the parameter scopes of versions before 1.5.0,
+// which never took effect, into target updates.
+func MigrateExclusions(content []byte) []byte {
+	content = legacyByID.ReplaceAll(content, []byte(`SecRuleUpdateTargetById $2 "!ARGS:$1"`))
+	return legacyByTag.ReplaceAll(content, []byte(`SecRuleUpdateTargetByTag "$2" "!ARGS:$1"`))
+}

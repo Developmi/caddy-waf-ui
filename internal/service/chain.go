@@ -304,30 +304,26 @@ func Rollback(domainName, backupID, remoteIP string) error {
 		from:            backupID,
 		to:              fileType,
 	}
+	// Read before the chain runs: its own backup may prune this snapshot.
+	content, readErr := files.ReadBackup(domainName, backupID)
 	opts.mutate = func() error {
-		// Restore the bytes of the chosen snapshot over the overlay (bytes → conf).
-		if err := files.RestoreBackup(domainName, backupID); err != nil {
+		err := readErr
+		if err == nil {
+			switch fileType {
+			case files.FileTypeIPRules:
+				content = iprules.Migrate(content)
+			case files.FileTypeExclusions:
+				content = waf.MigrateExclusions(content)
+			}
+			err = files.AtomicWrite(confPath, content)
+		}
+		if err != nil {
 			logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "restore error: "+err.Error())
 			return fmt.Errorf("error restoring snapshot: %w", err)
-		}
-		if fileType == files.FileTypeIPRules {
-			if err := migrateIPRules(confPath); err != nil {
-				logs.LogAction(opts.failEvent, domainName, opts.from, opts.failTo, remoteIP, "migrate error: "+err.Error())
-				return fmt.Errorf("error migrating snapshot: %w", err)
-			}
 		}
 		return nil
 	}
 	return runChain(domainName, remoteIP, opts)
-}
-
-// migrateIPRules upgrades a restored pre-v1.5.0 ip-rules overlay in place.
-func migrateIPRules(path string) error {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	return files.AtomicWrite(path, iprules.Migrate(content))
 }
 
 // ensureFile creates an empty overlay file if there is none.

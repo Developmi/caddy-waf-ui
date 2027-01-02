@@ -116,6 +116,8 @@ func HandleSetExclusions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	rulesMu.Lock()
+	defer rulesMu.Unlock()
 	if err := service.UpdateExclusions(domainName, req.Exclusions, clientIP(r)); err != nil {
 		if errors.Is(err, service.ErrNotImported) {
 			http.Error(w, err.Error(), http.StatusConflict)
@@ -205,6 +207,8 @@ func HandleRollback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	rulesMu.Lock()
+	defer rulesMu.Unlock()
 	if err := service.Rollback(domainName, req.Backup, clientIP(r)); err != nil {
 		if errors.Is(err, service.ErrNotImported) {
 			http.Error(w, err.Error(), http.StatusConflict)

@@ -294,3 +294,11 @@ func TestWholeSiteExclusions(t *testing.T) {
 	s.set("example.com", "exclusions", `{"exclusions":[]}`)
 	s.expect("exclusions cleared", 403, attack())
 }
+
+// Removing a rule everywhere and for one parameter must not break the reload.
+func TestRemovedRuleThenScopedToAParameter(t *testing.T) {
+	s := start(t)
+	s.set("example.com", "mode", `{"mode":"On"}`)
+	s.set("example.com", "exclusions", `{"exclusions":[{"type":"id","value":"942100"},{"type":"id","value":"942100","param":"q"},{"type":"tag","value":"attack-xss"},{"type":"tag","value":"attack-xss","param":"q"}]}`)
+	s.expect("still excluded", 200, s.status(s.proxied, "example.com", q("q", xss)))
+}

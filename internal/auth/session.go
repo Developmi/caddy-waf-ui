@@ -35,16 +35,18 @@ var generation atomic.Uint64
 
 func init() { generation.Store(uint64(time.Now().UnixNano())) }
 
-// sessionMessage is what a session MAC signs.
-func sessionMessage(expiry string) string {
-	return "session." + strconv.FormatUint(generation.Load(), 10) + "." + expiry
+// sessionMessage is what a session MAC of a generation signs.
+func sessionMessage(current uint64, expiry string) string {
+	return "session." + strconv.FormatUint(current, 10) + "." + expiry
 }
 
 // NewSessionValue returns a session cookie value valid for the configured
 // inactivity timeout: "<unix expiry>.<HMAC-SHA256(token, expiry)>".
-func NewSessionValue() string {
+func NewSessionValue() string { return sessionValue(generation.Load()) }
+
+func sessionValue(current uint64) string {
 	expiry := strconv.FormatInt(now().Add(config.SessionTimeout()).Unix(), 10)
-	return expiry + "." + sign(sessionMessage(expiry))
+	return expiry + "." + sign(sessionMessage(current, expiry))
 }
 
 // sign returns the hex HMAC-SHA256 of message keyed by the access token.
@@ -54,9 +56,11 @@ func sign(message string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-func validSessionValue(value string) bool {
+func validSessionValue(value string) bool { return validIn(generation.Load(), value) }
+
+func validIn(current uint64, value string) bool {
 	expiry, mac, _ := strings.Cut(value, ".")
-	if tokenFromEnv() == "" || !hmac.Equal([]byte(mac), []byte(sign(sessionMessage(expiry)))) {
+	if tokenFromEnv() == "" || !hmac.Equal([]byte(mac), []byte(sign(sessionMessage(current, expiry)))) {
 		return false
 	}
 	seconds, err := strconv.ParseInt(expiry, 10, 64)
@@ -92,8 +96,10 @@ func bearerToken(r *http.Request) string {
 // HasValidSession reports whether the request carries a valid session:
 // a CADDY_UI_TOKEN cookie or a valid Bearer (spec web-ui: "cookie or valid
 // Bearer").
-func HasValidSession(r *http.Request) bool {
-	if cookie, err := r.Cookie(sessionCookieName); err == nil && validSessionValue(cookie.Value) {
+func HasValidSession(r *http.Request) bool { return hasSessionIn(generation.Load(), r) }
+
+func hasSessionIn(current uint64, r *http.Request) bool {
+	if cookie, err := r.Cookie(sessionCookieName); err == nil && validIn(current, cookie.Value) {
 		return true
 	}
 	return tokenMatches(bearerToken(r))
@@ -104,10 +110,12 @@ func HasValidSession(r *http.Request) bool {
 // loopback is a secure context, which is why Secure works over plain HTTP).
 // ponytail: sliding window without an absolute lifetime; add one if a session
 // must end while in use.
-func SetSessionCookie(w http.ResponseWriter) {
+func SetSessionCookie(w http.ResponseWriter) { setSessionCookie(w, generation.Load()) }
+
+func setSessionCookie(w http.ResponseWriter, current uint64) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
-		Value:    NewSessionValue(),
+		Value:    sessionValue(current),
 		Path:     "/",
 		HttpOnly: true,
 		Secure:   true,
@@ -146,12 +154,14 @@ func Logout(w http.ResponseWriter) {
 // instead of responding 401, because the expected client is a browser.
 func Session(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !HasValidSession(r) {
+		// One read: a logout during this request must also void the renewal.
+		current := generation.Load()
+		if !hasSessionIn(current, r) {
 			http.Redirect(w, r, "/login", http.StatusFound)
 			return
 		}
 		if tokenFromEnv() != "" && bearerToken(r) == "" {
-			SetSessionCookie(w)
+			setSessionCookie(w, current)
 		}
 		next.ServeHTTP(w, r)
 	})

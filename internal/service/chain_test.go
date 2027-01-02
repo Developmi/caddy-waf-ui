@@ -284,6 +284,7 @@ func TestUpdateWAFModeInvalidModeFailsBeforeBackup(t *testing.T) {
 
 func TestUpdateExclusionsSuccess(t *testing.T) {
 	env := setupChainEnv(t, false)
+	seedOverlayFile(t, env.managedDir, "waf", "api.example.com", "    Include /etc/caddy/ui-managed/exclusions-api_example_com.conf")
 	audit := captureLogs(t)
 
 	err := service.UpdateExclusions("api.example.com",
@@ -669,6 +670,7 @@ func seedOverlayFile(t *testing.T, managedDir, prefix, domain, content string) {
 // for the exclusions chain (W2, read-error).
 func TestUpdateExclusionsReadErrorFailsBeforeBackup(t *testing.T) {
 	env := setupChainEnv(t, false)
+	seedOverlayFile(t, env.managedDir, "waf", "api.example.com", "    Include /etc/caddy/ui-managed/exclusions-api_example_com.conf")
 	if err := os.MkdirAll(filepath.Join(env.managedDir, "exclusions-api_example_com.conf"), 0750); err != nil {
 		t.Fatalf("failed seeding overlay path: %v", err)
 	}
@@ -691,6 +693,7 @@ func TestUpdateExclusionsReadErrorFailsBeforeBackup(t *testing.T) {
 // the exclusions overlay intact and audits (W2, backup-error).
 func TestUpdateExclusionsBackupFailureFailsBeforeWrite(t *testing.T) {
 	env := setupChainEnv(t, false)
+	seedOverlayFile(t, env.managedDir, "waf", "api.example.com", "    Include /etc/caddy/ui-managed/exclusions-api_example_com.conf")
 	seedOverlayFile(t, env.managedDir, "exclusions", "api.example.com", "previous")
 	breakBackupDir(t, filepath.Dir(env.managedDir))
 	audit := captureLogs(t)
@@ -720,6 +723,7 @@ func TestUpdateExclusionsBackupFailureFailsBeforeWrite(t *testing.T) {
 // exclusions chain → D6 restores the previous overlay and audits (W2).
 func TestUpdateExclusionsReloadFailureRestoresOverlay(t *testing.T) {
 	env := setupChainEnv(t, true)
+	seedOverlayFile(t, env.managedDir, "waf", "api.example.com", "    Include /etc/caddy/ui-managed/exclusions-api_example_com.conf")
 	seedOverlayFile(t, env.managedDir, "exclusions", "api.example.com", "previous")
 	audit := captureLogs(t)
 
@@ -745,6 +749,7 @@ func TestUpdateExclusionsReloadFailureRestoresOverlay(t *testing.T) {
 // exclusions chain → aborts without reloading and audits (W2, write-error).
 func TestUpdateExclusionsWriteFailureAuditsFailed(t *testing.T) {
 	env := setupChainEnv(t, false)
+	seedOverlayFile(t, env.managedDir, "waf", "api.example.com", "    Include /etc/caddy/ui-managed/exclusions-api_example_com.conf")
 	seedOverlayFile(t, env.managedDir, "exclusions", "api.example.com", "previous")
 	breakOverlayWrites(t, env.managedDir)
 	audit := captureLogs(t)

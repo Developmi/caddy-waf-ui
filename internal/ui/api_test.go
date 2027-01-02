@@ -260,6 +260,7 @@ func TestAPISetExclusionsServiceErrorReturns500(t *testing.T) {
 // TestAPISetExclusionsSuccess: a valid PUT of exclusions → 200.
 func TestAPISetExclusionsSuccess(t *testing.T) {
 	handler := setupUIEnv(t)
+	includeExclusions(t)
 
 	body := `{"exclusions":[{"type":"id","value":"941100","param":"q"}]}`
 	rec := httptest.NewRecorder()

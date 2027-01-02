@@ -61,9 +61,9 @@ EXPOSE 8080
 
 # Healthcheck: GET /health is public (no auth) - busybox wget ships in alpine.
 # wget returns exit != 0 when it cannot connect, which marks the container unhealthy.
-# The port follows CADDY_UI_BIND.
+# It probes the address of CADDY_UI_BIND (loopback when bound to every one).
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD ["sh", "-c", "bind=\"${CADDY_UI_BIND:-0.0.0.0:8080}\"; wget -qO- \"http://127.0.0.1:${bind##*:}/health\""]
+  CMD ["sh", "-c", "bind=\"${CADDY_UI_BIND:-0.0.0.0:8080}\"; host=\"${bind%:*}\"; case \"$host\" in \"\"|0.0.0.0|\"[::]\") host=127.0.0.1;; esac; wget -qO- \"http://$host:${bind##*:}/health\""]
 
 # Entry point
 ENTRYPOINT ["./caddy-waf-ui"]

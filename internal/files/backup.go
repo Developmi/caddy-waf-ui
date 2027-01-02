@@ -78,24 +78,31 @@ func ListBackups(domainName string) ([]BackupInfo, error) {
 	return backups, nil
 }
 
-// RestoreBackup restores the bytes of the given snapshot (full name
-// {ISO8601}.{type}.conf) over the overlay of its type with atomic writes
-// (bytes → conf path). It fails if the name is invalid or the snapshot does
+// ReadBackup returns the bytes of the given snapshot (full name
+// {ISO8601}.{type}.conf). It fails if the name is invalid or the snapshot does
 // not exist.
+func ReadBackup(domainName, snapshotID string) ([]byte, error) {
+	if _, err := BackupType(snapshotID); err != nil {
+		return nil, err
+	}
+	content, err := os.ReadFile(filepath.Join(BackupDirPath(backupDirPath(), domainName), snapshotID))
+	if os.IsNotExist(err) {
+		return nil, fmt.Errorf("%w: snapshot %q does not exist", ErrInvalidBackup, snapshotID)
+	}
+	return content, err
+}
+
+// RestoreBackup writes the bytes of a snapshot over the overlay of its type
+// with an atomic write.
 func RestoreBackup(domainName, snapshotID string) error {
+	content, err := ReadBackup(domainName, snapshotID)
+	if err != nil {
+		return err
+	}
 	fileType, err := BackupType(snapshotID)
 	if err != nil {
 		return err
 	}
-
-	content, err := os.ReadFile(filepath.Join(BackupDirPath(backupDirPath(), domainName), snapshotID))
-	if os.IsNotExist(err) {
-		return fmt.Errorf("%w: snapshot %q does not exist", ErrInvalidBackup, snapshotID)
-	}
-	if err != nil {
-		return err
-	}
-
 	confPath, err := OverlayPath(managedDirPath(), fileType, domainName)
 	if err != nil {
 		return err
@@ -172,6 +179,18 @@ func Backup(domainName string, fileType string) error {
 // freeSnapshotPath returns the snapshot name for at, moving forward a second
 // while it is taken: two changes within a second must not share a file.
 func freeSnapshotPath(dir, fileType string, at time.Time) string {
+	// Never older than the newest one: a name freed by retention would sort,
+	// and be pruned, as the oldest.
+	entries, _ := os.ReadDir(dir)
+	for _, entry := range entries {
+		m := backupNamePattern.FindStringSubmatch(entry.Name())
+		if m == nil || m[2] != fileType {
+			continue
+		}
+		if taken, err := time.Parse("2006-01-02T15-04-05Z", m[1]); err == nil && !taken.Before(at) {
+			at = taken.Add(time.Second)
+		}
+	}
 	for ; ; at = at.Add(time.Second) {
 		path := filepath.Join(dir, fmt.Sprintf("%s.%s.conf", at.Format("2006-01-02T15-04-05Z"), fileType))
 		if _, err := os.Stat(path); err != nil {

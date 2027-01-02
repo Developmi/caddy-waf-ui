@@ -209,6 +209,9 @@ func HandleFormRollback(w http.ResponseWriter, r *http.Request) {
 	domainName := r.PathValue("domain")
 	backupID := r.FormValue("snapId")
 
+	rulesMu.Lock()
+	defer rulesMu.Unlock()
+
 	if err := service.Rollback(domainName, backupID, r.RemoteAddr); err != nil {
 		redirectAfterError(w, r, err)
 		return
