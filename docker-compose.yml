@@ -90,15 +90,17 @@ services:
       - ./Caddyfile.example:/etc/caddy/Caddyfile.example:ro
       - caddy-ui-config:/ui-managed:rw
 
-  # Example backend service (optional)
-  # Immutable Alpine 3.25.1 digest serving a minimal HTTP response.
+  # Example backend service (optional): Caddy's own static responder, from
+  # the image already pulled for the proxy.
   example-app:
-    image: ${EXAMPLE_APP_IMAGE:-alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e}
+    image: ${EXAMPLE_APP_IMAGE:-ghcr.io/developmi/caddy-waf:v3.10.0@sha256:23ae701ff04ae23dc69939d4f549c8751ca35fc52a0b2f97915e994b6f1dbab2}
     container_name: example-app
     user: "65534:65534"
     restart: unless-stopped
     read_only: true
-    entrypoint: ["sh", "-c", "printf 'ok\\n' > /tmp/index.html && exec httpd -f -p 80 -h /tmp"]
+    entrypoint: ["caddy", "respond", "--listen", ":80", "ok"]
+    healthcheck:
+      disable: true # the image checks for a Caddy admin API
     security_opt:
       - no-new-privileges:true
     cap_drop:
