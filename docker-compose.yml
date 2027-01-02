@@ -185,6 +185,7 @@ services:
       - CADDY_UI_BIND=${CADDY_UI_BIND:-0.0.0.0:8080}
       - CADDY_UI_LOG_LEVEL=${CADDY_UI_LOG_LEVEL:-info}
       - CADDY_UI_AUDIT_LOG=${CADDY_UI_AUDIT_LOG:-/data/logs/coraza-audit.log}
+      - CADDY_UI_SESSION_TIMEOUT=${CADDY_UI_SESSION_TIMEOUT:-15m}
     logging:
       driver: json-file
       options:

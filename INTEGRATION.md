@@ -91,13 +91,12 @@ The UI reads the Coraza audit log (`CADDY_UI_AUDIT_LOG`, default
 writes the log as uid 1337, so the contract depends on file/directory modes set
 by the sibling image:
 
-- **Verified against `ghcr.io/developmi/caddy-waf:v3.7.1`** (running stack):
-  `/data/logs` is `drwxr-xr-x` and `coraza-audit.log` is `-rw-r--r--` (0644) -
-  world-readable, so uid 1000 can open it. No action needed in this repo.
-- **Required invariant (stack/sibling image)**: the audit log must stay `0644`
-  (or the directory at least `0755`). If the sibling image ever tightens these
-  modes (e.g. `0600`), the UI log viewer silently loses visibility - the
-  contract must be kept on the caddy-waf side, not papered over here.
+- **`ghcr.io/developmi/caddy-waf:v3.10.0` ships the log `0600`**, owned by
+  1337: a fresh volume inherits it and the UI shows no detections.
+- **Required**: the audit log must be `0644` (and `/data/logs` at least
+  `0755`). The compose file does it with the one-shot `audit-log-init`
+  service, as the file's owner, before Caddy starts. Deployments that manage
+  their own volumes must do the same.
 
 ### Optional improvement (caddy-waf image)
 
@@ -283,7 +282,7 @@ what is **roadmap**.
 | # | Control | Normative references | This repo today | Stack / roadmap |
 |---|---------|----------------------|-----------------|-----------------|
 | 1 | Admin API locked down: internal network only, `enforce_origin`, bearer auth | SC-7, AC-3 | UI calls `caddy:2019` over the Docker-internal network only; admin port never published to the host; bearer token auth on all UI routes | Stack: `caddy_admin_enabled` default OFF; when ON, bind internal-only and enable `enforce_origin` (§4) |
-| 2 | Least-privilege, revocable tokens; re-auth for high-impact actions; session timeout ≤ 15 min | A.8.2, AC-12, CIS 4.3 | Bearer token auth (constant-time compare); HttpOnly/Secure/SameSite=Strict cookie session; HMAC-CSRF on every form | Stack: token management/rotation in vault; roadmap: re-auth for high-impact actions, explicit session timeout |
+| 2 | Least-privilege, revocable tokens; re-auth for high-impact actions; session timeout ≤ 15 min | A.8.2, AC-12, CIS 4.3 | Bearer token auth (constant-time compare); HttpOnly/Secure/SameSite=Strict cookie session with inactivity timeout (15 minutes by default); HMAC-CSRF on every form | Stack: token management/rotation in vault; roadmap: re-auth for high-impact actions |
 | 3 | Immutable, append-only audit trail outside operator reach | AU-11, AU-12, CM-3f, A.8.15 | **STACK/ROADMAP - NOT implemented today.** UI logs structured JSON actions (actor, timestamp, action, domain) to stdout only | Roadmap: ship logs to an append-only store the operator cannot truncate |
 | 4 | Monitoring with alerts on WAF activity and drift | A.8.16, AU-6 | UI surfaces Coraza detections in the log viewer | Stack/roadmap: SIEM ingestion + alert rules (also §7 drift alert) |
 | 5 | Authority boundary + emergency change with post-approval | CM-3a, SP 800-128, ITIL ECAB | Two-channel model (§1) and emergency procedure (§8) documented here; UI allows immediate IP blocks | Stack: retrospective approval workflow (≤ 24h + PIR) |
