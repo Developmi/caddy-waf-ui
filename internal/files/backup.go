@@ -159,9 +159,7 @@ func Backup(domainName string, fileType string) error {
 
 	// 3. Generate the snapshot with format {ISO8601}.{fileType}.conf[cite: 1]
 	// We use a filename-safe format (replacing : with -)
-	timestamp := time.Now().UTC().Format("2006-01-02T15-04-05Z")
-	backupFileName := fmt.Sprintf("%s.%s.conf", timestamp, fileType)
-	backupPath := filepath.Join(domainBackupDir, backupFileName)
+	backupPath := freeSnapshotPath(domainBackupDir, fileType, time.Now().UTC())
 
 	if err := copyFile(sourcePath, backupPath); err != nil {
 		return fmt.Errorf("error copying backup: %w", err)
@@ -169,6 +167,17 @@ func Backup(domainName string, fileType string) error {
 
 	// 4. Apply the retention policy (remove old backups)
 	return enforceRetention(domainBackupDir, fileType, keepLimit)
+}
+
+// freeSnapshotPath returns the snapshot name for at, moving forward a second
+// while it is taken: two changes within a second must not share a file.
+func freeSnapshotPath(dir, fileType string, at time.Time) string {
+	for ; ; at = at.Add(time.Second) {
+		path := filepath.Join(dir, fmt.Sprintf("%s.%s.conf", at.Format("2006-01-02T15-04-05Z"), fileType))
+		if _, err := os.Stat(path); err != nil {
+			return path
+		}
+	}
 }
 
 // copyFile is a helper that copies the bytes of one file to another
